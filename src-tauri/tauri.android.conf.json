@@ -1,5 +1,19 @@
 {
- "identifier":"app.ferrosh.mobile",
- "app":{"windows":[{"title":"FerroSH"}],"security":{"csp":"default-src 'self'; connect-src ipc: http://ipc.localhost https://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-src 'none'"}},
- "bundle":{"android":{"minSdkVersion":28,"versionCode":4}}
+  "identifier": "com.josprox.astrossh",
+  "app": {
+    "windows": [
+      {
+        "title": "AstroSSH"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost https://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-src 'none'"
+    }
+  },
+  "bundle": {
+    "android": {
+      "minSdkVersion": 28,
+      "versionCode": 4
+    }
+  }
 }
