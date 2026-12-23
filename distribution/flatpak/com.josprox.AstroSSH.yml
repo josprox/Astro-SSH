@@ -1,0 +1,28 @@
+app-id: com.josprox.AstroSSH
+runtime: org.gnome.Platform
+runtime-version: '47'
+sdk: org.gnome.Sdk
+command: astrossh
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=home
+  - --talk-name=org.freedesktop.secrets
+modules:
+  - name: astrossh
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 astrossh /app/bin/astrossh
+      - install -Dm644 com.josprox.AstroSSH.desktop /app/share/applications/com.josprox.AstroSSH.desktop
+      - install -Dm644 com.josprox.AstroSSH.png /app/share/icons/hicolor/256x256/apps/com.josprox.AstroSSH.png
+    sources:
+      - type: file
+        path: ../../out-linux/astrossh
+      - type: file
+        path: com.josprox.AstroSSH.desktop
+      - type: file
+        path: ../../src-tauri/icons/128x128@2x.png
+        dest-filename: com.josprox.AstroSSH.png

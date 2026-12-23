@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=AstroSSH
+Comment=Cliente SSH, terminal multitab y explorador SFTP
+Exec=astrossh
+Icon=com.josprox.AstroSSH
+Terminal=false
+Type=Application
+Categories=Network;Utility;Development;
+StartupWMClass=astrossh

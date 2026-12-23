@@ -36,6 +36,11 @@ on:
         required: true
         default: true
         type: boolean
+      build_linux:
+        description: "Compilar Linux (.AppImage, .deb, .rpm, portable .tar.gz y .flatpak)"
+        required: true
+        default: true
+        type: boolean
       build_macos:
         description: "Compilar macOS (.dmg y .app.zip para Apple Silicon e Intel)"
         required: true
@@ -76,6 +81,7 @@ jobs:
       - name: 📥 Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.ref }}
           fetch-depth: 1
           fetch-tags: false
 
@@ -171,6 +177,7 @@ jobs:
       - name: 📥 Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.ref }}
           fetch-depth: 1
           fetch-tags: false
 
@@ -285,6 +292,7 @@ jobs:
       - name: 📥 Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.ref }}
           fetch-depth: 1
           fetch-tags: false
 
@@ -346,6 +354,7 @@ jobs:
       - name: 📥 Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.ref }}
           fetch-depth: 1
           fetch-tags: false
 
@@ -451,6 +460,7 @@ jobs:
       - name: 📥 Checkout repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.ref }}
           fetch-depth: 1
           fetch-tags: false
 
@@ -503,15 +513,104 @@ jobs:
           retention-days: 7
 
   # =========================================================================
+  # STAGE 2E: Linux (.AppImage, .deb, .rpm, portable .tar.gz & .flatpak)
+  # =========================================================================
+  build-linux:
+    name: 🐧 2e. Linux (Flatpak, AppImage, deb, rpm)
+    needs: preflight
+    if: ${{ inputs.build_linux }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 1
+          fetch-tags: false
+
+      - name: 🧰 Install Linux & Flatpak build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            libsecret-1-dev \
+            flatpak \
+            flatpak-builder
+
+      - name: 🟢 Setup Bun & Node
+        uses: oven-sh/setup-bun@v2
+
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: 🦀 Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: 🔁 Sync version
+        run: node scripts/sync-version.mjs "${{ needs.preflight.outputs.version }}"
+
+      - name: 📦 Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: 🔨 Build Linux packages (.AppImage, .deb, .rpm & portable)
+        env:
+          TAG: ${{ needs.preflight.outputs.tag }}
+        run: |
+          mkdir -p out-linux
+          bun run tauri build --bundles deb,rpm,appimage
+
+          bundleDir="src-tauri/target/release/bundle"
+          for f in "$bundleDir"/deb/*.deb; do [ -f "$f" ] && cp "$f" "out-linux/AstroSSH-${TAG}-linux-x64.deb"; done
+          for f in "$bundleDir"/rpm/*.rpm; do [ -f "$f" ] && cp "$f" "out-linux/AstroSSH-${TAG}-linux-x64.rpm"; done
+          for f in "$bundleDir"/appimage/*.AppImage; do [ -f "$f" ] && cp "$f" "out-linux/AstroSSH-${TAG}-linux-x64.AppImage"; done
+
+          BIN=$(find src-tauri/target/release -maxdepth 1 -type f -executable ! -name "*.so" ! -name "build-script-*" | head -n 1)
+          if [ -n "$BIN" ]; then
+            cp "$BIN" "out-linux/astrossh"
+            chmod +x "out-linux/astrossh"
+            tar -czf "out-linux/AstroSSH-${TAG}-linux-x64-portable.tar.gz" -C out-linux astrossh
+          fi
+
+      - name: 📦 Build Flatpak bundle (.flatpak)
+        env:
+          TAG: ${{ needs.preflight.outputs.tag }}
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
+          if [ -f "out-linux/astrossh" ]; then
+            flatpak-builder --user --install-deps-from=flathub --force-clean --repo=flatpak-repo flatpak-build distribution/flatpak/com.josprox.AstroSSH.yml || true
+            if [ -d flatpak-repo ]; then
+              flatpak build-bundle flatpak-repo "out-linux/AstroSSH-${TAG}-linux-x64.flatpak" com.josprox.AstroSSH || true
+            fi
+          fi
+          rm -f out-linux/astrossh
+          ls -lh out-linux
+
+      - name: 📤 Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux-x64
+          path: out-linux/*
+          if-no-files-found: error
+          retention-days: 7
+
+  # =========================================================================
   # STAGE 3: Manifest, SHA-256 Checksums, GitHub Release & Dashboard
   # =========================================================================
   publish:
     name: 🚀 3. Checksums & Publish Release
-    needs: [preflight, build-windows, build-macos, build-android, build-ios]
+    needs: [preflight, build-windows, build-linux, build-macos, build-android, build-ios]
     if: >-
       always() &&
       needs.preflight.result == 'success' &&
       (needs.build-windows.result == 'success' || needs.build-windows.result == 'skipped') &&
+      (needs.build-linux.result == 'success' || needs.build-linux.result == 'skipped') &&
       (needs.build-macos.result == 'success' || needs.build-macos.result == 'skipped') &&
       (needs.build-android.result == 'success' || needs.build-android.result == 'skipped') &&
       (needs.build-ios.result == 'success' || needs.build-ios.result == 'skipped')
@@ -603,7 +702,7 @@ jobs:
           cat << EOF > "$RUNNER_TEMP/release_header.md"
           ## 🚀 AstroSSH ${RELEASE_TAG}
 
-          Distribución multiplataforma compilada para **Windows** (`.exe`, portable, `.msi` Microsoft Store), **macOS** (`.dmg`, `.app.zip`), **Android** (`.apk`, `.aab`) e **iOS** (`.ipa`).
+          Distribución multiplataforma compilada para **Windows** (`.exe`, portable, `.msi` Microsoft Store), **Linux** (`.flatpak`, `.AppImage`, `.deb`, `.rpm`, portable `.tar.gz`), **macOS** (`.dmg`, `.app.zip`), **Android** (`.apk`, `.aab`) e **iOS** (`.ipa`).
 
           ### 🔐 Verificación SHA-256
           \`\`\`bash
@@ -651,6 +750,7 @@ jobs:
             echo "| Plataforma | Estado |"
             echo "| :--- | :---: |"
             echo "| **Windows (x64 & arm64 — .exe, portable, .msi)** | ${{ needs.build-windows.result }} |"
+            echo "| **Linux (x64 — .flatpak, .AppImage, .deb, .rpm, portable)** | ${{ needs.build-linux.result }} |"
             echo "| **macOS (arm64 & x64 — .dmg, .app.zip)** | ${{ needs.build-macos.result }} |"
             echo "| **Android (.apk & .aab multi-ABI)** | ${{ needs.build-android.result }} |"
             echo "| **iOS (.ipa arm64)** | ${{ needs.build-ios.result }} |"
