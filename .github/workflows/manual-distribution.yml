@@ -560,15 +560,21 @@ jobs:
 
           # Skip Tauri's cli-options-server xcode-script phase since libapp.a is already built
           python3 - "$XCODEPROJ/project.pbxproj" << 'PY'
-          import re, sys
+          import sys
           p = sys.argv[1]
-          txt = open(p, "r", encoding="utf-8").read()
-          txt = re.sub(
-              r'shellScript = "[^"]*tauri ios xcode-script[^"]*";',
-              'shellScript = "echo Skip-precompiled-Rust\\n";',
-              txt,
-          )
-          open(p, "w", encoding="utf-8").write(txt)
+          lines = open(p, "r", encoding="utf-8").readlines()
+          out = []
+          replaced = 0
+          for line in lines:
+              if "tauri ios xcode-script" in line and "shellScript" in line:
+                  indent = line[:len(line) - len(line.lstrip())]
+                  out.append(f'{indent}shellScript = "echo Skip-precompiled-Rust\\n";\n')
+                  replaced += 1
+              else:
+                  out.append(line)
+          print(f"Replaced {replaced} shellScript line(s)")
+          assert replaced > 0, "No shellScript line matched!"
+          open(p, "w", encoding="utf-8").writelines(out)
           PY
 
           xcodebuild \
