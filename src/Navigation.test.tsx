@@ -34,7 +34,7 @@ it("navega, guarda, filtra y elimina un servidor mediante el puente de inventari
 	expect(
 		fireEvent.contextMenu(screen.getByText("Añade tu primer servidor")),
 	).toBe(false);
-	expect(screen.getByRole("menuitem", { name: "Nuevo grupo" })).toBeTruthy();
+	expect(await screen.findByRole("menuitem", { name: "Nuevo grupo" })).toBeTruthy();
 	fireEvent.keyDown(window, { key: "Escape" });
 	expect(screen.queryByRole("menu")).toBeNull();
 	fireEvent.click(screen.getAllByText("Nuevo servidor")[0]);
