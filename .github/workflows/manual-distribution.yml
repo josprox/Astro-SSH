@@ -408,7 +408,7 @@ jobs:
       - name: 🦀 Setup Rust Android targets
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+          targets: aarch64-linux-android,x86_64-linux-android
 
       - name: 🔁 Sync version
         run: node scripts/sync-version.mjs "${{ needs.preflight.outputs.version }}"
@@ -427,7 +427,7 @@ jobs:
         run: |
           mkdir -p out-android
           bun run tauri android init --ci
-          bun run tauri android build --apk --aab --target aarch64 armv7 i686 x86_64
+          bun run tauri android build --ci --apk --aab --target aarch64 x86_64
 
           find src-tauri/gen/android/app/build/outputs/apk -type f -name "*.apk" | while read -r apk; do
             base="$(basename "$apk" .apk)"
@@ -442,7 +442,7 @@ jobs:
             echo "🔐 Firmando APK y AAB de Android..."
             KS="$RUNNER_TEMP/release.keystore"
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KS"
-            KEY_PASS="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
+            export KEY_PASS="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
             for apk in out-android/*.apk; do
               [ -f "$apk" ] || continue
               "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
@@ -523,11 +523,22 @@ jobs:
           TAG: ${{ needs.preflight.outputs.tag }}
         run: |
           mkdir -p out-ios
+          bun run build
           bun run tauri ios init --ci
-          bun run tauri build
+
+          XCODEPROJ="$(find src-tauri/gen/apple -maxdepth 2 -name "*.xcodeproj" | head -n 1)"
+          if [ -z "$XCODEPROJ" ]; then
+            echo "::error::No se encontró ningún proyecto .xcodeproj en src-tauri/gen/apple"
+            ls -la src-tauri/gen/apple || true
+            exit 1
+          fi
+          echo "Proyecto Xcode detectado: $XCODEPROJ"
+          SCHEME="$(xcodebuild -list -json -project "$XCODEPROJ" | python3 -c "import sys,json; s=json.load(sys.stdin)['project']['schemes']; print(next((x for x in s if 'iOS' in x or 'ios' in x), s[0]))")"
+          echo "Scheme detectado: $SCHEME"
+
           xcodebuild \
-            -project src-tauri/gen/apple/AstroSSH.xcodeproj \
-            -scheme AstroSSH_iOS \
+            -project "$XCODEPROJ" \
+            -scheme "$SCHEME" \
             -configuration Release \
             -sdk iphoneos \
             -archivePath "$RUNNER_TEMP/AstroSSH.xcarchive" \

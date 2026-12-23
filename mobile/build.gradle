@@ -12,7 +12,7 @@ android {
  namespace 'app.ferrosh.mobile'
  compileSdk 36
  defaultConfig {
-  applicationId 'app.ferrosh.mobile'
+  applicationId 'com.josprox.astrossh'
   minSdk 28
   targetSdk 36
   versionCode 4
