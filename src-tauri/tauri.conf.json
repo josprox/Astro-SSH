@@ -28,6 +28,7 @@
   },
   "bundle": {
     "active": true,
+    "publisher": "Astriom",
     "icon": [
       "icons/icon.ico",
       "icons/icon.png",

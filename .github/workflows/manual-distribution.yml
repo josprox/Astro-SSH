@@ -451,7 +451,9 @@ jobs:
                 --ks-key-alias "${ANDROID_KEY_ALIAS}" \
                 --key-pass "env:KEY_PASS" \
                 "$apk"
+              mv "$apk" "${apk/-unsigned/}"
             done
+            rm -f out-android/*.idsig
             for aab in out-android/*.aab; do
               [ -f "$aab" ] || continue
               jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
@@ -535,6 +537,27 @@ jobs:
           echo "Proyecto Xcode detectado: $XCODEPROJ"
           SCHEME="$(xcodebuild -list -json -project "$XCODEPROJ" | python3 -c "import sys,json; s=json.load(sys.stdin)['project']['schemes']; print(next((x for x in s if 'iOS' in x or 'ios' in x), s[0]))")"
           echo "Scheme detectado: $SCHEME"
+
+          # Pre-build the Rust iOS static library directly (no paid Apple cert needed)
+          cargo build --manifest-path src-tauri/Cargo.toml --lib --release --target aarch64-apple-ios
+          LIB_A="$(find src-tauri/target/aarch64-apple-ios/release -maxdepth 1 -name "lib*.a" | head -n 1)"
+          if [ -z "$LIB_A" ]; then
+            echo "::error::No se generó lib*.a para aarch64-apple-ios"
+            exit 1
+          fi
+          for cfg in release debug; do
+            mkdir -p "src-tauri/gen/apple/Externals/arm64/${cfg}"
+            cp "$LIB_A" "src-tauri/gen/apple/Externals/arm64/${cfg}/libapp.a"
+          done
+
+          # Skip Tauri's cli-options-server xcode-script phase since libapp.a is already built
+          python3 - "$XCODEPROJ/project.pbxproj" << 'PY'
+          import sys
+          p = sys.argv[1]
+          txt = open(p, "r", encoding="utf-8").read()
+          txt = txt.replace("tauri ios xcode-script", "echo Skip-precompiled-Rust #")
+          open(p, "w", encoding="utf-8").write(txt)
+          PY
 
           xcodebuild \
             -project "$XCODEPROJ" \
