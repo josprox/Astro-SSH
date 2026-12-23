@@ -1,20 +1,41 @@
-# AstroSSH
+<div align="center">
+  <img src="logo.svg" width="104" height="104" alt="AstroSSH Logo" />
+  <h1>AstroSSH</h1>
+  <p><strong>Cliente SSH, terminal multitab y explorador SFTP moderno, rápido y local-first.</strong></p>
+  <p>Una sola experiencia responsiva para <strong>Windows</strong>, <strong>macOS</strong>, <strong>Android</strong> e <strong>iOS</strong>.</p>
+</div>
 
-**AstroSSH** es un cliente SSH, gestor de terminales y explorador SFTP multiplataforma diseñado con una interfaz responsiva unificada para **Windows, macOS, Android e iOS**. Los servidores, credenciales, snippets e historial se almacenan localmente en cada dispositivo sin cuentas obligatorias ni nube intermedia.
+---
 
-## Características principales
+## ¿Qué es AstroSSH?
 
-- **Diseño unificado y responsivo:** una sola interfaz adaptable desde escritorio hasta móvil (sin estilos separados por dispositivo), con menú lateral/drawer, dock inferior en pantallas angostas (`≤ 820px`) y animaciones suaves.
-- **Temas para toda la app:** selector rápido **Claro / Oscuro / Automático** en la barra superior y **6 paletas globales** en `Ajustes → General` (**Astro**, **Nebulosa**, **Océano**, **Aurora**, **Solar** y **Grafito**).
-- **Terminal SSH avanzada:** múltiples pestañas simultáneas, búsqueda en consola, snippets con variables (`{{nombre}}`), temas y tipografías configurables (xterm.js).
-- **Explorador SFTP estilo Termius:** doble panel (navegador remoto + selector de sesiones/hosts), migas de pan interactivas, tabla con columnas, editor remoto CodeMirror con detección de conflictos y cola de transferencias.
-- **Bóveda de identidades y claves:** contraseñas, generación Ed25519 e importación de PPK 2/3, OpenSSH y PEM.
-- **Respaldos cifrados:** exportación e importación en JSON, ZIP y **`.fsh` cifrado** (AES-256-GCM + Argon2id).
-- **Acuerdos legales integrados:** consulta la licencia de AstroSSH y las licencias de componentes de terceros desde `Ajustes → Acuerdos legales`.
+**AstroSSH** es un cliente SSH diseñado para ofrecer una interfaz elegante, rápida y coherente en cualquier tamaño de pantalla. Tus servidores, grupos, snippets, credenciales e historial viven **directamente en tu dispositivo**, sin cuentas obligatorias ni servidores intermedios.
+
+## Características destacadas
+
+- **Interfaz unificada y responsiva:** el mismo diseño profesional se adapta automáticamente desde monitores de escritorio hasta teléfonos móviles (con menú lateral desplegable, barra inferior en pantallas angostas y animaciones fluidas).
+- **Personalización total:** selector rápido **Claro / Oscuro / Automático** en la barra superior y **6 paletas globales** para toda la aplicación (**Astro**, **Nebulosa**, **Océano**, **Aurora**, **Solar** y **Grafito**), además de múltiples temas y tipografías independientes para la terminal.
+- **Terminal SSH multitab:** sesiones simultáneas con `xterm.js`, búsqueda en consola, barra de estado, historial y **snippets con variables** (`{{variable}}`) ejecutables en un clic.
+- **Explorador SFTP de doble panel:** inspirado en flujos profesionales modernos, incluye migas de pan interactivas, selector rápido de sesiones/hosts, editor remoto con **CodeMirror** y cola de transferencias con velocidad y progreso.
+- **Bóveda de identidades y claves SSH:** soporte para contraseñas, generación de claves **Ed25519** e importación de archivos **PPK 2/3, OpenSSH y PEM**.
+- **Respaldos portátiles cifrados:** exporta e importa tu inventario en JSON, ZIP o formato **`.fsh` cifrado** (AES-256-GCM + Argon2id).
+- **Acuerdos legales integrados:** consulta la licencia y las atribuciones de terceros dentro de **`Ajustes → Acuerdos legales`**.
+
+## Plataformas soportadas
+
+| Plataforma | Formatos |
+| --- | --- |
+| **Windows** (`x64`, `arm64`) | Instalador `.exe`, versión portable `.zip` y paquete `.msi` |
+| **macOS** (`arm64`, `x64`) | `.dmg` y `.app.zip` |
+| **Android** (`arm64`, `armv7`, `x86`, `x86_64`) | `.apk` y `.aab` |
+| **iOS** (`arm64`) | `.ipa` |
+
+## Tecnologías
+
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS 4, xterm.js, CodeMirror 6, Lucide Icons, Radix UI.
+- **Backend nativo:** Tauri 2, Rust, `russh`, `russh-sftp`, SQLite (`rusqlite`), `tokio`, `aes-gcm`, `argon2`.
 
 ## Desarrollo local
-
-Requisitos: Bun, Rust estable y WebView2 (incluido en Windows 11).
 
 ```powershell
 bun install
@@ -24,65 +45,15 @@ bun run tauri:dev
 Comandos útiles:
 
 ```powershell
-bun run build          # TypeScript + Vite build
-bun run test           # Suite de pruebas (Vitest)
-bun run tauri icon logo.svg   # Regenerar íconos para todas las plataformas
+bun run build                 # Compila TypeScript y Vite
+bun run test                  # Ejecuta la suite de pruebas (Vitest)
+bun run version:sync 0.4.0    # Actualiza la versión en todo el proyecto
+bun run tauri icon logo.svg   # Regenera los íconos para todas las plataformas
 ```
-
-## Gestión rápida de versiones
-
-La versión vive en un solo archivo: **`VERSION`**.
-
-```powershell
-bun run version:sync 0.4.0
-```
-
-Esto actualiza automáticamente `VERSION`, `package.json`, `src-tauri/tauri.conf.json` y `src-tauri/Cargo.toml`.
-
-## Publicación y GitHub Actions
-
-El workflow [`.github/workflows/manual-distribution.yml`](.github/workflows/manual-distribution.yml) permite lanzar compilaciones manuales y elegir:
-
-- `create_release`: publicar o actualizar GitHub Release
-- `release_type`: `draft`, `prerelease` o `published`
-- `release_tag`: opcional (si se omite, lee `VERSION`)
-- `validation_mode`: `standard`, `full` o `fast`
-- Plataformas: **Windows** (`.exe` instalable, `.zip` portable y `.msi` para Microsoft Store), **macOS** (`.dmg`, `.app.zip`), **Android** (`.apk`, `.aab` multi-ABI) e **iOS** (`.ipa`).
-
-Genera además `release-manifest.json` y `SHA256SUMS.txt` verificados con `sha256sum -c`.
-
-## Firma local (sin subir secretos al repositorio)
-
-Los scripts leen directamente de `C:\Users\joss\Documents\proyectos\` (configurable con `-CertDir` o `-KeystorePath`). **Nunca copies ni subas claves privadas ni contraseñas al repositorio.**
-
-| Archivo | ¿Se usa? | Para qué |
-| --- | --- | --- |
-| `Josprox-Windows-Pruebas.pfx` | ✅ Windows local | Firma `.exe` y `.msi` con `signtool.exe` |
-| `Josprox-Windows-Pruebas.password.xml` | ✅ Windows local | Contraseña cifrada DPAPI leída con `Import-Clixml` |
-| `Josprox-Windows-Pruebas.cer` | ℹ️ Opcional | Certificado público para confiar/instalar en equipos de prueba |
-| `jossestrada.keystore` | ✅ Android local | Firma `.apk` (`apksigner`) y `.aab` (`jarsigner`) |
-| `keystore_base64.txt` | ℹ️ Solo GitHub Actions | Valor del secret `ANDROID_KEYSTORE_BASE64` |
-| `jossestrada_certificate.pem` | ℹ️ Opcional | Certificado público (verificación / Play Console) |
-
-Uso:
-
-```powershell
-# Firmar instaladores/ejecutables de Windows
-./scripts/sign-windows.ps1 -Path "src-tauri/target/release/bundle/nsis/*.exe"
-
-# Firmar APK o AAB de Android
-./scripts/sign-android.ps1 -Path "entregas/AstroSSH-release.apk" -KeyAlias "tu-alias"
-```
-
-### Secrets recomendados en GitHub Actions (Android)
-
-- `ANDROID_KEYSTORE_BASE64` (contenido de `keystore_base64.txt`)
-- `ANDROID_KEYSTORE_PASSWORD`
-- `ANDROID_KEY_ALIAS`
-- `ANDROID_KEY_PASSWORD`
 
 ## Licencia
 
-Este proyecto se distribuye bajo la **[AstroSSH Source-Available Non-Redistribution License](LICENSE)**: puedes **ver, estudiar, editar y modificar** el código para uso personal o interno, pero **no se permite redistribuir** el código ni compilaciones derivadas sin autorización escrita del autor.
+Distribuido bajo la **[AstroSSH Source-Available Non-Redistribution License](LICENSE)**.  
+Puedes **ver, estudiar, editar y modificar** el código para uso personal o interno. **No se permite redistribuir** el código ni compilaciones derivadas sin autorización escrita del autor.
 
-Los componentes de código abierto utilizados conservan sus respectivas licencias (MIT, Apache-2.0, BSD-3-Clause, ISC). Consulta el detalle dentro de la aplicación en **`Ajustes → Acuerdos legales`**.
+Las bibliotecas de código abierto utilizadas conservan sus respectivas licencias originales; puedes revisarlas en **`Ajustes → Acuerdos legales`**.
