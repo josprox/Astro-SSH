@@ -6,6 +6,13 @@ impl Handle {
     pub fn path(&self) -> &Path {
         &self.0
     }
+    pub fn file_name(&self) -> String {
+        self.0
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default()
+            .to_string()
+    }
 }
 
 pub struct FileDialog;
