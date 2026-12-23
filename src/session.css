@@ -1,0 +1,631 @@
+.insession footer {
+	display: none;
+}
+.insession .sessiontab.current {
+	background: color-mix(in srgb, var(--mint) 15%, var(--chrome));
+	border-color: color-mix(in srgb, var(--mint) 35%, transparent);
+	color: var(--mint);
+}
+.studio.console {
+	--surface: color-mix(in srgb, var(--ink) 5%, var(--paper));
+	--soft: color-mix(in srgb, var(--ink) 72%, var(--paper));
+	--line: color-mix(in srgb, var(--ink) 14%, var(--paper));
+	--nav: var(--surface);
+	--card: var(--surface);
+	--text: var(--ink);
+	--mint: var(--accent);
+	background: var(--paper);
+	color: var(--ink);
+	padding: 0;
+	gap: 0;
+	position: relative;
+	overflow: hidden;
+}
+.studio button,
+.studio select,
+.studio input {
+	color: inherit;
+	border-color: var(--line);
+	background: var(--surface);
+	padding: 6px 10px;
+	font-size: 13px;
+}
+.studio button:hover:not(:disabled),
+.studio button[aria-pressed="true"] {
+	background: color-mix(in srgb, var(--ink) 12%, var(--paper));
+	color: var(--accent);
+}
+.studio small {
+	display: block;
+	color: var(--soft);
+	font-size: 12px;
+}
+.sessionrow,
+.sessionbody,
+.stages,
+.stages div,
+.panelcontent,
+.appearance,
+.palettes button,
+.spectrum,
+.typecontrols,
+.cursorline {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.sessionrow {
+	min-width: 0;
+}
+.sessionbody,
+.screenpane {
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	position: relative;
+	align-items: stretch;
+	gap: 0;
+}
+.emulator {
+	position: absolute;
+	inset: 12px 4px 6px 14px;
+}
+.emulator .xterm {
+	height: 100%;
+	user-select: text;
+}
+.emulator .xterm-helper-textarea {
+	padding: 0;
+	border: 0;
+}
+.handshake {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+	padding: clamp(32px, 14vh, 170px) 20px 24px;
+	overflow: auto;
+	z-index: 2;
+	background: radial-gradient(
+		ellipse at 50% 22%,
+		color-mix(in srgb, var(--accent) 8%, transparent),
+		transparent 55%
+	);
+}
+.handshake > div {
+	width: min(490px, 100%);
+	overflow-wrap: anywhere;
+}
+.handshake strong {
+	font-size: 17px;
+}
+.handshake ol,
+.sessionerror {
+	margin-top: 18px;
+	padding: 14px 18px;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	font: 13px / 1.9 var(--font-mono);
+	user-select: text;
+	white-space: pre-wrap;
+}
+.sessionerror,
+.stages .failed {
+	color: light-dark(#a52830, #ff8289);
+}
+.stages {
+	margin: 28px 6px;
+	justify-content: space-between;
+	position: relative;
+}
+.stages:before {
+	content: "";
+	position: absolute;
+	inset: 50% 0 auto;
+	height: 2px;
+	background: var(--line);
+}
+.stages div {
+	position: relative;
+	width: 42px;
+	height: 42px;
+	flex-shrink: 0;
+	justify-content: center;
+	background: var(--surface);
+	border-radius: 50%;
+	color: var(--soft);
+	border: 1px solid var(--line);
+}
+.stages .done,
+.stages .pending {
+	color: var(--accent);
+	border-color: currentColor;
+}
+.stages .pending:after {
+	content: "";
+	position: absolute;
+	inset: -6px;
+	border: 2px solid transparent;
+	border-left-color: currentColor;
+	border-top-color: currentColor;
+	border-radius: 50%;
+	animation: spinssh 1s linear infinite;
+}
+@keyframes spinssh {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.stages .pending:after {
+		animation: none;
+	}
+}
+.sessionpanel {
+	width: clamp(288px, 24vw, 352px);
+	display: flex;
+	flex-direction: column;
+	background: var(--surface);
+	border-radius: 14px;
+	margin: 8px 9px 8px 0;
+	overflow: hidden;
+	border: 1px solid var(--line);
+}
+.paneltabs {
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--line);
+	gap: 6px;
+}
+.paneltabs button,
+.statusline button,
+.termfind button {
+	background: transparent;
+	border: 0;
+	padding: 7px;
+	color: var(--soft);
+}
+.panelcontent,
+.appearance {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 14px;
+}
+.panelcontent {
+	overflow: auto;
+	padding: 15px;
+	overflow-wrap: anywhere;
+}
+.panelcontent strong {
+	font-size: 15px;
+}
+.datum {
+	border-bottom: 1px solid var(--line);
+	padding-bottom: 12px;
+	user-select: text;
+}
+.runline code {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: var(--soft);
+}
+.termfind {
+	position: absolute;
+	right: 10px;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	padding: 5px;
+	box-shadow: 0 8px 24px #0004;
+	z-index: 4;
+	gap: 3px;
+	top: 8px;
+	max-width: 95%;
+}
+.touchkeys {
+	display: flex;
+	align-items: center;
+	padding: 5px 6px;
+	gap: 4px;
+	background: var(--paper);
+	border-top: 1px solid var(--line);
+	overflow: auto;
+	scrollbar-width: none;
+	flex-shrink: 0;
+}
+.touchkeys button {
+	flex: 1 0 auto;
+	min-width: 34px;
+	min-height: 36px;
+	padding: 4px 8px;
+	font-size: 12.5px;
+	border-radius: 8px;
+}
+.statusline {
+	font-size: 12px;
+	padding: 4px 12px;
+	border-top: 1px solid var(--line);
+	background: var(--surface);
+	gap: 7px;
+	color: var(--soft);
+	font-variant-numeric: tabular-nums;
+	flex-shrink: 0;
+}
+.statusline button {
+	font-size: 12px;
+	padding: 5px 8px;
+}
+.statusline svg.lucide {
+	width: 15px;
+	height: 15px;
+}
+.lit,
+.palettes svg {
+	color: var(--mint);
+}
+.sample {
+	font-variant-ligatures: none;
+	line-height: 1.35;
+	padding: 12px 14px;
+	border-radius: 10px;
+	border: 1px solid var(--line);
+	white-space: nowrap;
+	overflow: auto;
+}
+.typecontrols label {
+	flex: 1;
+	min-width: 0;
+	display: grid;
+	gap: 5px;
+}
+.typecontrols label:last-child {
+	flex: 0 0 86px;
+}
+.appearance label,
+.appearance h3 {
+	color: var(--soft);
+	font-size: 12px;
+	font-weight: 600;
+}
+.appearance select {
+	color: var(--text);
+	padding: 6px;
+	font-size: 13px;
+	width: 100%;
+}
+.appearance .cursorline {
+	white-space: nowrap;
+	flex-direction: row;
+	justify-content: space-between;
+}
+.appearance label.cursorline > select {
+	width: 57%;
+}
+.palettes {
+	display: grid;
+	gap: 6px;
+	grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+}
+.palettes button {
+	padding: 6px 9px;
+	justify-content: flex-start;
+	background: transparent;
+	border: 1px solid transparent;
+	font-size: 13px;
+}
+.palettes button[aria-pressed="true"] {
+	border-color: var(--mint);
+	background: var(--active);
+}
+.palettes svg {
+	margin-left: auto;
+}
+.swatch {
+	font: 12px / 30px var(--font-mono);
+	width: 84px;
+	border-radius: 7px;
+	overflow: hidden;
+	border: 1px solid #8993a755;
+}
+.spectrum {
+	gap: 0;
+}
+.spectrum i {
+	flex: 1;
+	height: 5px;
+}
+.looksettings {
+	max-width: 820px;
+}
+.looksettings .appearance label.cursorline > select {
+	width: 200px;
+}
+.looksettings .cursorline,
+.looksettings .typecontrols {
+	max-width: 400px;
+}
+.runline {
+	display: grid;
+	gap: 10px;
+	padding: 11px 10px 11px 13px;
+	background: color-mix(in srgb, var(--ink) 4%, transparent);
+	border: 1px solid var(--line);
+	border-radius: 12px;
+}
+.runline .truncate {
+	min-width: 0;
+}
+.runline b {
+	font-size: 13px;
+	font-weight: 600;
+}
+.runline code {
+	font: 12px / 1.6 var(--font-mono);
+	margin-top: 3px;
+}
+.studio .runline button[type="submit"],
+.studio .endbuttons button:first-child {
+	background: var(--accent);
+	color: var(--paper);
+	border: 0;
+}
+.studio .runline button[aria-label] {
+	flex: none;
+	padding: 0;
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+}
+.runline button svg.lucide {
+	width: 14px;
+	height: 14px;
+	margin-left: 2px;
+}
+.studio .runline button[type="submit"]:hover:not(:disabled),
+.studio .endbuttons button:first-child:hover {
+	background: color-mix(in srgb, var(--accent) 82%, var(--ink));
+	color: var(--paper);
+}
+.terminalmenu {
+	position: fixed;
+	z-index: 90;
+	width: 235px;
+	padding: 6px;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: var(--surface);
+	box-shadow:
+		0 14px 40px #0005,
+		0 2px 5px #0003;
+	max-height: calc(100dvh - 12px);
+	overflow: auto;
+}
+.studio .terminalmenu button {
+	width: 100%;
+	justify-content: flex-start;
+	border: none;
+	gap: 11px;
+	height: 33px;
+	font-weight: 500;
+}
+.terminalmenu button svg.lucide {
+	width: 15px;
+	height: 15px;
+}
+.studio .terminalmenu button:focus-visible {
+	background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+	color: var(--accent);
+	outline: 0;
+}
+.terminalmenu button:nth-child(3),
+.terminalmenu button:nth-child(5) {
+	margin-bottom: 9px;
+	position: relative;
+}
+.terminalmenu button:nth-child(3):after,
+.terminalmenu button:nth-child(5):after {
+	content: "";
+	position: absolute;
+	inset: auto 6px -5px;
+	height: 1px;
+	background: var(--line);
+}
+.insession .sessiontab.ended.current,
+.insession .sessiontab.ended.current svg {
+	color: var(--soft);
+	background: var(--card);
+}
+.endview {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	overflow: auto;
+	padding: 20px;
+	background: radial-gradient(
+		ellipse at center,
+		color-mix(in srgb, var(--accent) 7%, var(--paper)),
+		var(--paper) 69%
+	);
+	z-index: 3;
+}
+.receipt {
+	width: min(100%, 470px);
+	margin: auto;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: 18px;
+	box-shadow: 0 22px 65px #0003;
+	overflow: hidden;
+}
+.endhead {
+	padding: 18px 21px;
+	border-bottom: 1px solid var(--line);
+	gap: 13px;
+}
+.endhead .truncate {
+	min-width: 0;
+}
+.endhead strong {
+	font-size: 15px;
+}
+.endhead > span:last-child {
+	font:
+		600 11px "JetBrains Mono",
+		Consolas,
+		monospace;
+	letter-spacing: 1px;
+	color: var(--soft);
+	padding: 4px 8px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+}
+.endhero {
+	padding: 30px 20px 25px;
+	text-align: center;
+	background: radial-gradient(
+		ellipse at 50% 20%,
+		color-mix(in srgb, var(--accent) 8%, transparent),
+		transparent 70%
+	);
+}
+.endglyph {
+	display: grid;
+	place-items: center;
+	margin: 5px auto 22px;
+	width: 54px;
+	height: 54px;
+	border-radius: 50%;
+	background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+	color: var(--accent);
+	outline: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+	outline-offset: 6px;
+}
+.interrupted .endglyph {
+	color: light-dark(#ad4921, #ffb675);
+}
+.endglyph svg.lucide {
+	width: 25px;
+	height: 25px;
+}
+.endhero strong {
+	font-size: 21px;
+	letter-spacing: -0.4px;
+	font-weight: 640;
+}
+.endhero small {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	justify-content: center;
+	margin-top: 9px;
+	font-variant-numeric: tabular-nums;
+}
+.endhero small svg.lucide {
+	width: 14px;
+	height: 14px;
+}
+.endhero .sessionerror {
+	overflow-wrap: anywhere;
+	background: var(--paper);
+	max-height: 125px;
+	overflow: auto;
+}
+.endbuttons {
+	display: grid;
+	padding: 0 20px 20px;
+	grid-template-columns: 1fr 1fr;
+	gap: 9px;
+}
+.endbuttons button {
+	height: 38px;
+}
+.endbuttons button:first-child {
+	grid-column: 1 / -1;
+	font-weight: 650;
+}
+/* Unified responsive terminal layout */
+@media (max-width: 820px) {
+	.sessionbody {
+		flex-direction: column;
+	}
+	.studio .sessionpanel {
+		margin: 0;
+		width: 100%;
+		max-width: none;
+		flex: 0 1 52%;
+		height: auto;
+		border-radius: 16px 16px 0 0;
+		min-height: 0;
+		border-left: 0;
+		border-right: 0;
+		border-bottom: 0;
+	}
+	.studio .sessionpanel[data-panel="Snippets"] {
+		flex-basis: clamp(132px, 26vh, 230px);
+	}
+	.studio .paneltabs {
+		display: none;
+	}
+	.studio .panelcontent {
+		padding: 10px 13px;
+		gap: 8px;
+	}
+	.studio .emulator {
+		inset: 8px 4px 4px 8px;
+	}
+	.studio .statusline {
+		padding: 4px 6px;
+		gap: 4px;
+		overflow: auto;
+	}
+	.studio .statusline button {
+		flex: none;
+		font-size: 0;
+		gap: 0;
+		height: 36px;
+		min-width: 34px;
+		padding: 5px;
+	}
+	.studio .statusline button:not(:has(svg)) {
+		font-size: 12px;
+	}
+	.studio .statusline svg.lucide {
+		width: 17px;
+		height: 17px;
+	}
+	.studio .statusline small {
+		display: none;
+	}
+	.studio .handshake {
+		padding: 20px 14px;
+	}
+	.studio .handshake .sessionrow {
+		flex-wrap: wrap;
+	}
+	.studio .handshake .sessionrow .grow {
+		min-width: 120px;
+		overflow-wrap: anywhere;
+	}
+	.studio .handshake .stages {
+		gap: 6px;
+	}
+}
+@media (max-height: 530px) {
+	.studio .sessionpanel[data-panel="Snippets"] {
+		flex-basis: 92px;
+	}
+	.studio .sessionpanel[data-panel="Snippets"] .panelcontent {
+		padding: 4px 8px;
+		gap: 4px;
+	}
+	.studio .touchkeys button,
+	.studio .statusline button {
+		min-height: 31px;
+		height: 31px;
+	}
+	.studio .handshake {
+		justify-content: start;
+	}
+}

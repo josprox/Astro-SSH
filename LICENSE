@@ -1,0 +1,37 @@
+AstroSSH Source-Available Non-Redistribution License
+Copyright (c) 2026 Joss Estrada (Josprox)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to:
+
+  1. View, read, and study the source code.
+  2. Edit, adapt, and modify the source code for personal, educational, or
+     internal use on devices owned or controlled by you.
+  3. Compile and run your personal or internal modified builds of the Software.
+
+RESTRICTIONS — NO REDISTRIBUTION:
+
+  You are NOT permitted to:
+  - Redistribute, publish, mirror, share, sell, sublicense, or otherwise make
+    available the Software or any modified version of the Software (whether in
+    source code form or compiled binary form) to any third party, in whole or
+    in part, without prior explicit written permission from the copyright holder.
+  - Distribute public forks, installers, APKs, AABs, IPAs, MSIs, EXEs, DMGs, or
+    derivative packages derived from the Software.
+
+DISCLAIMER OF WARRANTY:
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+THIRD-PARTY COMPONENTS:
+
+This Software incorporates open-source third-party libraries licensed under
+their own respective licenses (including MIT, Apache-2.0, BSD-3-Clause, and
+ISC). Those components remain subject to their original license terms. See the
+"Acuerdos legales" section inside AstroSSH Settings for the list of components.

@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+.bun-local/
+.venv/
+
+# Build outputs
+dist/
+dist-release/
+src-tauri/target/
+src-tauri/gen/
+*.tsbuildinfo
+
+# Logs & temp
+*.log
+npm-debug.log*
+bun-debug.log*
+*.tmp
+*.temp
+
+# Mobile / Android / iOS local builds & secrets
+mobile/build/
+mobile/.gradle/
+mobile/local.properties
+mobile/res/drawable/
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+*.apk
+*.aab
+*.ipa
+*.idsig
+*.dmg
+*.msi
+*.exe
+
+# Local deliverables
+entregas/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/settings.json
+.idea/

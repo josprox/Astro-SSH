@@ -1,0 +1,383 @@
+/* Unified library, vault, and settings surfaces */
+:root {
+	--ink: light-dark(#161d19, #dde4dd);
+	--faint: color-mix(in srgb, var(--soft) 14%, transparent);
+	--edge: var(--line);
+}
+main h1,
+.sectionLead h2 {
+	font-family: var(--font-display);
+	font-size: 22px;
+	font-weight: 400;
+	letter-spacing: -0.25px;
+	line-height: 1.3;
+	margin: 0 0 8px;
+}
+main h1 {
+	margin-bottom: 18px;
+}
+.sectionLead,
+.keyRow,
+.credentialShortcuts,
+.settingsTabs,
+.keyChoices strong {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.sectionLead {
+	justify-content: space-between;
+	flex-wrap: wrap;
+	padding-bottom: 16px;
+	border-bottom: 1px solid var(--line);
+}
+.sectionLead h2 span {
+	font-size: 11.5px;
+	color: var(--mint);
+	font-weight: 650;
+	letter-spacing: 0;
+	background: var(--mint-soft);
+	padding: 2px 9px;
+	border-radius: 999px;
+	margin-left: 10px;
+	vertical-align: middle;
+	font-variant-numeric: tabular-nums;
+}
+.sectionLead p,
+.helper {
+	color: var(--soft);
+	font-size: 13.5px;
+}
+.helper {
+	margin: 0 0 18px;
+}
+.sectionLead .wrap {
+	margin: 0;
+}
+.vault button,
+.settingsTabs button,
+main > .item button,
+.sessionPicker button {
+	font-size: 13px;
+	min-height: 36px;
+}
+.vault {
+	container-type: inline-size;
+}
+.filterKeys {
+	width: min(380px, 100%);
+	background: var(--field);
+	font-size: 13px;
+	margin-top: 18px;
+}
+.keyChoices {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+	max-width: 940px;
+	margin: 22px 0;
+}
+.keyChoices > button {
+	flex-direction: column;
+	gap: 8px;
+	border-radius: 16px;
+	align-items: flex-start;
+	justify-content: flex-start;
+	text-align: left;
+	white-space: normal;
+	padding: 24px;
+	background:
+		radial-gradient(
+			circle at 100% 0%,
+			color-mix(in srgb, var(--mint) 11%, transparent),
+			transparent 50%
+		),
+		var(--card);
+	border: 1px solid var(--line);
+	box-shadow: var(--shadow-sm);
+	position: relative;
+	overflow: hidden;
+	isolation: isolate;
+}
+.keyChoices > button:after {
+	content: "";
+	pointer-events: none;
+	position: absolute;
+	top: 0;
+	right: 0;
+	width: 170px;
+	height: 120px;
+	z-index: -1;
+	background: radial-gradient(circle, var(--soft) 1px, transparent 1.5px) 0 0 /
+		12px 12px;
+	opacity: 0.2;
+	mask-image: linear-gradient(220deg, #000, transparent 72%);
+}
+.keyChoices > button:nth-child(2) {
+	background:
+		radial-gradient(circle at 100% 0%, #8972e324, transparent 50%),
+		var(--card);
+}
+.keyChoices > button:hover:not(:disabled) {
+	border-color: color-mix(in srgb, var(--mint) 50%, var(--line));
+	background-color: var(--card-hover);
+	transform: translateY(-2px);
+	box-shadow: var(--shadow-md);
+}
+.keyChoices b {
+	font-size: 16px;
+	margin-top: 12px;
+	letter-spacing: -0.25px;
+	color: var(--text);
+}
+.keyChoices p {
+	margin: 0 0 4px;
+	font-weight: 400;
+	max-width: 340px;
+	font-size: 13.5px;
+}
+.keyChoices small {
+	font-size: 12px;
+	color: var(--soft);
+	margin: 2px 0 12px;
+}
+.keyChoices strong {
+	border-top: 1px solid var(--edge);
+	width: 100%;
+	justify-content: space-between;
+	color: var(--mint);
+	padding-top: 15px;
+	margin-top: auto;
+	font-weight: 620;
+}
+.glyph {
+	display: grid;
+	place-items: center;
+	flex-shrink: 0;
+	width: 46px;
+	height: 46px;
+	border-radius: 13px;
+	background: var(--mint-soft);
+	color: var(--mint);
+	border: 1px solid color-mix(in srgb, var(--mint) 22%, transparent);
+}
+.glyph svg {
+	width: 22px;
+	height: 22px;
+}
+.glyph.violet {
+	color: light-dark(#6856b7, #bcb1ff);
+	background: #9477fc22;
+	border-color: #ad93ff44;
+}
+.keyList {
+	display: grid;
+	gap: 10px;
+	margin-top: 16px;
+	min-width: 0;
+}
+.keyRow,
+.sessionPicker button {
+	padding: 13px 16px;
+	border: 1px solid var(--line);
+	background: var(--card);
+	border-radius: 13px;
+	gap: 12px;
+	box-shadow: var(--shadow-sm);
+}
+.keyRow .glyph {
+	width: 40px;
+	height: 40px;
+	border-radius: 11px;
+}
+.keyRow .glyph svg {
+	width: 19px;
+	height: 19px;
+}
+.keyRow p {
+	margin: 1px 0 0;
+}
+.keyRow button.iconbtn {
+	border: none;
+	background: transparent;
+	color: var(--soft);
+}
+.keyRow button:hover:not(:disabled) {
+	color: var(--mint);
+	background: var(--field);
+}
+.keyRow button:last-child:hover:not(:disabled) {
+	color: var(--red);
+}
+.credentialShortcuts {
+	gap: 8px;
+	flex-wrap: wrap;
+}
+.credentialShortcuts button {
+	font-size: 12.5px;
+	gap: 6px;
+	flex: 1;
+	padding: 8px;
+}
+.credentialShortcuts button:first-child {
+	color: var(--mint);
+}
+.credentialForm small {
+	font-size: 12.5px;
+}
+.credentialForm .picked {
+	border: 1px solid var(--edge);
+	background: var(--field);
+	padding: 14px 15px;
+	color: var(--mint);
+	text-align: left;
+	font-size: 13px;
+}
+.picked > svg {
+	height: 24px;
+	width: 24px;
+}
+.picked span {
+	color: var(--text);
+	font-size: 14px;
+}
+.picked small,
+.sessionPicker small {
+	display: block;
+	font-weight: 400;
+	margin-top: 3px;
+}
+.secretfield {
+	position: relative;
+}
+.secretfield input {
+	padding-right: 44px;
+}
+.secretfield button {
+	position: absolute;
+	right: 4px;
+	bottom: 2px;
+	background: transparent;
+	border: none;
+	color: var(--soft);
+}
+.formError {
+	font-size: 13px;
+	line-height: 1.55;
+	color: var(--red);
+	padding: 11px 14px;
+	background: color-mix(in srgb, var(--red) 10%, transparent);
+	border: 1px solid color-mix(in srgb, var(--red) 25%, transparent);
+	border-radius: 10px;
+}
+.settingsTabs {
+	gap: 6px;
+	border-bottom: 1px solid var(--line);
+	overflow: auto;
+	scrollbar-width: none;
+	padding-bottom: 12px;
+}
+.settingsTabs button {
+	flex: none;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--soft);
+	border-radius: 10px;
+	padding-inline: 14px;
+}
+.settingsTabs button.chosen {
+	color: var(--mint);
+	background: var(--active);
+	border-color: color-mix(in srgb, var(--mint) 28%, transparent);
+}
+.sessionPicker {
+	display: grid;
+	justify-items: start;
+	gap: 10px;
+	max-width: min(580px, 100%);
+	margin: 26px auto;
+	padding: 8px 0;
+}
+.sessionPicker h2 {
+	margin: 8px 0 0;
+	font-size: 19px;
+}
+.sessionPicker p {
+	margin: 0 0 8px;
+}
+.sessionPicker button {
+	width: 100%;
+	text-align: left;
+	justify-content: start;
+	font-size: 14px;
+}
+.sessionPicker button:hover:not(:disabled) {
+	border-color: color-mix(in srgb, var(--mint) 40%, var(--line));
+	background: var(--card-hover);
+}
+.sessionPicker button:last-child {
+	background: var(--mint-soft);
+	border-color: color-mix(in srgb, var(--mint) 22%, transparent);
+	color: var(--mint);
+	justify-content: center;
+}
+main > .item {
+	padding: 13px 16px;
+	background: var(--card);
+	border: 1px solid var(--line);
+	border-radius: 13px;
+	gap: 10px;
+	margin-top: 10px;
+	box-shadow: var(--shadow-sm);
+}
+main > .item + .item {
+	border-top: 1px solid var(--line);
+}
+main > .item > svg {
+	color: var(--mint);
+}
+main > .item button.grow {
+	border: 0;
+	background: transparent;
+	justify-content: flex-start;
+	color: var(--text);
+}
+@container (max-width: 680px) {
+	.keyChoices {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.keyRow {
+		flex-wrap: wrap;
+	}
+	.keyRow .grow {
+		min-width: 120px;
+		flex-basis: 70%;
+	}
+}
+@media (max-width: 820px) {
+	:is(
+			.sectionLead,
+			.keyRow,
+			.item,
+			.transferrow,
+			.backupactions .row,
+			.credentialShortcuts,
+			.sftpeditbar
+		) {
+		flex-wrap: wrap;
+	}
+	.sectionLead {
+		align-items: flex-start;
+		gap: 14px;
+	}
+	.settingsTabs button {
+		min-height: 38px;
+		font-size: 12.5px;
+	}
+	.wrap input {
+		min-width: min(155px, 100%);
+	}
+	.stack .row select {
+		max-width: 100%;
+	}
+}

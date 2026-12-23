@@ -1,0 +1,112 @@
+.shade.promptshade {
+	background: #03061199;
+	backdrop-filter: blur(3px);
+	z-index: 110;
+}
+.modal.ferroPrompt {
+	width: min(444px, 94vw);
+	background: var(--nav);
+	padding: 0;
+	z-index: 111;
+	border-radius: var(--radius-xl);
+	box-shadow: var(--shadow-lg);
+	overflow: visible;
+	color: var(--text);
+}
+.ferroPrompt .prompthead {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	padding: 18px 20px 0;
+}
+.prompthead h2 {
+	margin: 0;
+	font-size: 17px;
+	flex: 1;
+	overflow-wrap: anywhere;
+}
+.prompthead > span {
+	display: grid;
+	place-items: center;
+	width: 38px;
+	height: 38px;
+	border-radius: 11px;
+	color: var(--mint);
+	background: color-mix(in srgb, var(--mint) 12%, transparent);
+}
+.prompthead > span svg.lucide {
+	width: 20px;
+	height: 20px;
+}
+.ferroPrompt.danger .prompthead > span {
+	color: var(--red);
+	background: color-mix(in srgb, var(--red) 12%, transparent);
+}
+.prompthead button {
+	background: transparent;
+	border: 0;
+	padding: 6px;
+	color: var(--soft);
+}
+.ferroPrompt form {
+	padding: 18px 20px 16px;
+}
+.ferroPrompt p {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	max-height: 44vh;
+	overflow: auto;
+	user-select: text;
+	margin: 0 0 14px;
+	line-height: 1.55;
+	font-size: 14px;
+	color: var(--soft);
+}
+.ferroPrompt.ssh p,
+.ferroPrompt.command p {
+	font:
+		13px / 1.6 Consolas,
+		monospace;
+	padding: 12px;
+	background: var(--bg);
+	color: var(--text);
+	border-radius: 8px;
+}
+.ferroPrompt label {
+	font-weight: 550;
+	color: var(--text);
+}
+.ferroPrompt input {
+	background: var(--bg);
+	margin-top: 7px;
+	font-weight: 400;
+	padding: 10px 12px;
+}
+.ferroPrompt small {
+	display: block;
+	color: var(--red);
+	margin-top: 6px;
+}
+.promptactions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 20px;
+	padding-top: 15px;
+	border-top: 1px solid var(--line);
+}
+.promptactions button {
+	padding: 8px 15px;
+}
+.ferroPrompt.danger .primary {
+	background: var(--red);
+	color: #2b070a;
+	border-color: transparent;
+}
+:root[data-theme="light"] .ferroPrompt.danger .primary {
+	color: #ffffff;
+}
+.ferroPrompt button:focus-visible {
+	outline: 2px solid var(--mint);
+	outline-offset: 2px;
+}

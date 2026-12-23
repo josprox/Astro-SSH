@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AstroSSH</title>
+<style>
+body{margin:0;background:#080e1d;color:#e8eefc;font:14px "Segoe UI",system-ui,sans-serif}
+#startup{display:grid;place-content:center;text-align:center;height:100dvh;gap:12px;padding:0 32px;box-sizing:border-box;background:radial-gradient(ellipse 60% 50% at 50% 35%,rgba(56,189,248,.12),transparent 70%),#080e1d}
+#startup strong{font-size:26px;letter-spacing:-0.6px;background:linear-gradient(120deg,#38bdf8,#818cf8);-webkit-background-clip:text;background-clip:text;color:transparent}
+#startup a{color:#60a5fa}
+#startup[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="startup" data-tauri-drag-region>
+<strong>AstroSSH</strong>
+<div id="startup-message" role="status">Iniciando el espacio local…</div>
+<a href="./">Reintentar</a>
+</div>
+<div id="root"></div>
+<script type="module" src="/src/start.ts"></script>
+</body>
+</html>
