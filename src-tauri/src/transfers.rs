@@ -1,5 +1,7 @@
 #[cfg(target_os = "android")]
 use crate::documents as rfd;
+#[cfg(target_os = "ios")]
+use crate::ios_documents as rfd;
 use crate::{err, sftp::*, ssh::Sessions, storage::*, Reply};
 use anyhow::{ensure, Result};
 use russh_sftp::client::SftpSession;

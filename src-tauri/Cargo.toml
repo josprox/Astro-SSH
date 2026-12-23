@@ -35,4 +35,5 @@ inherits="dev"
 strip=true
 [target.'cfg(not(target_os="android"))'.dependencies]
 keyring= {version="3.6",features= ["windows-native", "apple-native", "sync-secret-service"] }
+[target.'cfg(not(any(target_os="android", target_os="ios")))'.dependencies]
 rfd="0.15"

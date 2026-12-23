@@ -1,5 +1,7 @@
 #[cfg(target_os = "android")]
 use crate::documents as rfd;
+#[cfg(target_os = "ios")]
+use crate::ios_documents as rfd;
 #[cfg(target_os = "android")]
 use crate::keystore as keyring;
 use crate::{storage::*, vault, Reply};

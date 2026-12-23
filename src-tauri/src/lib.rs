@@ -24,6 +24,8 @@ use android::platform_call;
 mod documents;
 #[cfg(target_os = "android")]
 mod keystore;
+#[cfg(target_os = "ios")]
+mod ios_documents;
 use tauri::Manager;
 #[tauri::command]
 fn background() -> Reply<()> {
