@@ -77,16 +77,11 @@ pub fn migrate(db: &Db) -> anyhow::Result<()> {
     c.commit()?;
     Ok(())
 }
-#[no_mangle]
-pub extern "system" fn Java_app_ferrosh_mobile_Main_boot(
-    mut env: JNIEnv,
-    obj: JObject,
-    old: JString,
-) -> jni::sys::jboolean {
+fn boot_inner(mut env: JNIEnv, obj: JObject, old: JString) -> jni::sys::jboolean {
     if SYSTEM.get().is_some() {
         return 1;
     }
-    let mut init = || -> anyhow::Result<()> {
+    let init = || -> anyhow::Result<()> {
         let old: String = env.get_string(&old)?.into();
         let sys = System {
             vm: env.get_java_vm()?,
@@ -97,4 +92,20 @@ pub extern "system" fn Java_app_ferrosh_mobile_Main_boot(
         Ok(())
     };
     init().is_ok() as _
+}
+#[no_mangle]
+pub extern "system" fn Java_app_ferrosh_mobile_Main_boot(
+    env: JNIEnv,
+    obj: JObject,
+    old: JString,
+) -> jni::sys::jboolean {
+    boot_inner(env, obj, old)
+}
+#[no_mangle]
+pub extern "system" fn Java_com_josprox_astrossh_Main_boot(
+    env: JNIEnv,
+    obj: JObject,
+    old: JString,
+) -> jni::sys::jboolean {
+    boot_inner(env, obj, old)
 }

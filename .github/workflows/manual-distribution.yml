@@ -427,6 +427,14 @@ jobs:
         run: |
           mkdir -p out-android
           bun run tauri android init --ci
+
+          # Wire native Android bridge (Keystore, Documents picker, back button, insets)
+          PKG_DIR="src-tauri/gen/android/app/src/main/java/com/josprox/astrossh"
+          mkdir -p "$PKG_DIR"
+          for f in Main.java Documents.java MainActivity.kt; do
+            sed 's/package app\.ferrosh\.mobile/package com.josprox.astrossh/g' "mobile/$f" > "$PKG_DIR/$f"
+          done
+
           bun run tauri android build --ci --apk --aab --target aarch64 x86_64
 
           find src-tauri/gen/android/app/build/outputs/apk -type f -name "*.apk" | while read -r apk; do
