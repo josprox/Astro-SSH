@@ -428,6 +428,9 @@ jobs:
           mkdir -p out-android
           bun run tauri android init --ci
 
+          # Copy custom AstroSSH launcher icons (override Tauri defaults)
+          cp -r src-tauri/icons/android/* src-tauri/gen/android/app/src/main/res/
+
           # Wire native Android bridge (Keystore, Documents picker, back button, insets)
           PKG_DIR="src-tauri/gen/android/app/src/main/java/com/josprox/astrossh"
           mkdir -p "$PKG_DIR"
@@ -535,6 +538,13 @@ jobs:
           mkdir -p out-ios
           bun run build
           bun run tauri ios init --ci
+
+          # Copy custom AstroSSH AppIcon assets (override Tauri defaults)
+          ICONSET_DIR="$(find src-tauri/gen/apple -type d -name "AppIcon.appiconset" | head -n 1)"
+          if [ -n "$ICONSET_DIR" ]; then
+            cp src-tauri/icons/ios/*.png "$ICONSET_DIR/"
+            echo "Copied custom iOS icons into $ICONSET_DIR"
+          fi
 
           XCODEPROJ="$(find src-tauri/gen/apple -maxdepth 2 -name "*.xcodeproj" | head -n 1)"
           if [ -z "$XCODEPROJ" ]; then
