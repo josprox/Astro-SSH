@@ -34,10 +34,10 @@ pub(crate) fn platform_call(method: &str, args: Value) -> anyhow::Result<String>
     })
 }
 pub fn migrate(db: &Db) -> anyhow::Result<()> {
-    let old = &SYSTEM
-        .get()
-        .ok_or_else(|| anyhow::anyhow!("Android sin iniciar"))?
-        .old;
+    let Some(sys) = SYSTEM.get() else {
+        return Ok(());
+    };
+    let old = &sys.old;
     let mut conn = db.0.lock().unwrap();
     let c = conn.transaction()?;
     c.execute_batch("CREATE TABLE IF NOT EXISTS android_meta (name TEXT PRIMARY KEY)")?;

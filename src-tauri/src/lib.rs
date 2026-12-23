@@ -66,7 +66,7 @@ pub fn run() {
             ssh::input
         ])
         .run(tauri::generate_context!())
-        .expect("Error iniciando FerroSH");
+        .expect("Error iniciando AstroSSH");
 }
 #[cfg(test)]
 mod integration;
