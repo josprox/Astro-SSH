@@ -1,6 +1,7 @@
 import { TerminalKeys } from "./ui/TerminalKeys";
 import { mobile } from "./runtime";
 import { decide } from "./Dialogs";
+import { classifyEnv, HEALTH_CHECK_CMD, isDangerousCommand } from "./env";
 import { SnippetAction, TerminalMenu, SessionSummary } from "./SessionActions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
@@ -123,13 +124,41 @@ export function Console({
 	const { palette: p, pref } = look;
 	const [menu, Menu] = useState<{ x: number; y: number }>();
 	const [endedAt, EndedAt] = useState(0),
-		[review, Review] = useState(false);
+		[review, Review] = useState(false),
+		[autoReconnect, SetAutoReconnect] = useState(() => {
+			try {
+				return localStorage.getItem("astro.auto_reconnect") === "1";
+			} catch {
+				return false;
+			}
+		}),
+		[countdown, SetCountdown] = useState<number | null>(null);
 	const dismissMenu = useCallback(() => Menu(undefined), []);
+	const env = classifyEnv(host);
 	useEffect(() => {
 		if (!active) Menu(undefined);
 	}, [active]);
 	const summary = Boolean(started && tab.closed && !review);
 	const ready = started > 0 && !tab.closed;
+	useEffect(() => {
+		if (!autoReconnect || !started || !tab.closed || !error) {
+			SetCountdown(null);
+			return;
+		}
+		SetCountdown(3);
+		let remaining = 3;
+		const timer = setInterval(() => {
+			remaining -= 1;
+			if (remaining <= 0) {
+				clearInterval(timer);
+				SetCountdown(null);
+				retry();
+			} else {
+				SetCountdown(remaining);
+			}
+		}, 1000);
+		return () => clearInterval(timer);
+	}, [autoReconnect, started, tab.closed, error, retry]);
 	useEffect(() => {
 		if (!ready || !active) return;
 		const tick = () => Duration(Math.floor((Date.now() - started) / 1000));
@@ -451,7 +480,21 @@ export function Console({
 								<>
 									<div className="sessionrow">
 										<ServerMark host={host} />
-										<b>{tab.h.name}</b>
+										<b className="grow">{tab.h.name}</b>
+										{env.kind !== "none" && (
+											<span
+												style={{
+													fontSize: 10,
+													fontWeight: 700,
+													padding: "2px 6px",
+													borderRadius: 6,
+													border: `1px solid ${env.color}`,
+													color: env.color,
+												}}
+											>
+												{env.label}
+											</span>
+										)}
 									</div>
 									{[
 										["Servidor", tab.h.address],
@@ -466,6 +509,34 @@ export function Console({
 											{v}
 										</div>
 									))}
+									<label className="sessionrow" style={{ gap: 8 }}>
+										<input
+											type="checkbox"
+											checked={autoReconnect}
+											onChange={(e) => {
+												const next = e.target.checked;
+												SetAutoReconnect(next);
+												try {
+													localStorage.setItem(
+														"astro.auto_reconnect",
+														next ? "1" : "0",
+													);
+												} catch {}
+											}}
+										/>
+										<small>Reconectar automáticamente al caer</small>
+									</label>
+									<button
+										type="button"
+										disabled={!ready}
+										onClick={() => {
+											instance.current?.term.focus();
+											run(send(tab.id, HEALTH_CHECK_CMD + "\r"));
+										}}
+									>
+										<Activity />
+										Estado rápido
+									</button>
 									<button type="button" disabled={!ready} onClick={files}>
 										<FolderOpen />
 										Abrir SFTP
@@ -504,14 +575,28 @@ export function Console({
 											enabled={ready && active}
 											execute={(cmd) => {
 												if (!ready || !active || !cmd.trim()) return;
-												SearchOpen(false);
-												instance.current?.term.focus();
 												run(
-													send(
-														tab.id,
-														cmd.replace(/\r?\n/g, "\r").replace(/\r+$/, "") +
-															"\r",
-													),
+													(async () => {
+														if (
+															env.kind === "prod" &&
+															isDangerousCommand(cmd) &&
+															!(await decide(
+																"Confirmar comando en PROD",
+																`Vas a ejecutar un comando potencialmente destructivo en ${tab.h.name} (PROD):\n\n${cmd}`,
+																"Ejecutar",
+																"danger",
+															))
+														)
+															return;
+														SearchOpen(false);
+														instance.current?.term.focus();
+														await send(
+															tab.id,
+															cmd
+																.replace(/\r?\n/g, "\r")
+																.replace(/\r+$/, "") + "\r",
+														);
+													})(),
 												);
 											}}
 										/>
@@ -531,11 +616,27 @@ export function Console({
 			{started > 0 && !summary && (
 				<div className="sessionrow statusline">
 					<span className={ready ? "lit" : ""}>●</span>
+					{env.kind !== "none" && (
+						<small
+							style={{
+								fontWeight: 700,
+								color: env.color,
+								padding: "0 4px",
+							}}
+						>
+							{env.label}
+						</small>
+					)}
 					<span className="truncate">{address}</span>
 					<small>{runtime}</small>
 					<span className="grow" />
 					{tab.closed ? (
 						<>
+							{countdown !== null && (
+								<button type="button" onClick={() => SetAutoReconnect(false)}>
+									Reconectando en {countdown}s · Cancelar
+								</button>
+							)}
 							<button
 								type="button"
 								onClick={() => {

@@ -31,6 +31,8 @@ it("navega, guarda, filtra y elimina un servidor mediante el puente de inventari
 	document.body.innerHTML = '<div id="root"></div>';
 	await import("./main");
 	await screen.findByText("Añade tu primer servidor");
+	fireEvent.click(screen.getByRole("button", { name: "Servidores" }));
+	await screen.findByText("Añade tu primer servidor");
 	expect(
 		fireEvent.contextMenu(screen.getByText("Añade tu primer servidor")),
 	).toBe(false);

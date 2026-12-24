@@ -46,7 +46,8 @@ final class Main {
             if(owner!=null)return owner.documents.handle(op,args);
         }catch(Exception ex){
             Main owner=active;
-            if(owner!=null)owner.owner.runOnUiThread(()->android.widget.Toast.makeText(owner.owner,"No se pudo completar la operación. Revisa el archivo, el espacio y los permisos.",android.widget.Toast.LENGTH_LONG).show());
+            String msg=ex.getMessage()!=null&&!ex.getMessage().isEmpty()?ex.getMessage():ex.getClass().getSimpleName();
+            if(owner!=null)owner.owner.runOnUiThread(()->android.widget.Toast.makeText(owner.owner,"No se pudo completar la operación ("+msg+").",android.widget.Toast.LENGTH_LONG).show());
         }
         return null;
     }
@@ -54,7 +55,7 @@ final class Main {
         String id=args.getString(0);
         if(op.equals("remove")){
             if(!vault.contains(id))return "missing";
-            if(!vault.edit().remove(id).commit())throw new IOException();
+            if(!vault.edit().remove(id).commit())throw new IOException("No se pudo eliminar del llavero");
             return "";
         }
         String alias="ferrosh.identity.v1";
@@ -66,20 +67,24 @@ final class Main {
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build());
             gen.generateKey();
         }
+        java.security.Key ksKey=ks.getKey(alias,null);
+        if(ksKey==null)throw new IOException("Clave maestra de Android no disponible");
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
         if(op.equals("wrap")){
-            c.init(Cipher.ENCRYPT_MODE,ks.getKey(alias,null));
+            c.init(Cipher.ENCRYPT_MODE,ksKey);
             c.updateAAD(id.getBytes("UTF-8"));
             JSONArray bytes=args.getJSONArray(1);
             byte[] raw=new byte[bytes.length()];
             for(int i=0;i<raw.length;i++)raw[i]=(byte)bytes.getInt(i);
             String data=Base64.encodeToString(c.getIV(),2)+"."+Base64.encodeToString(c.doFinal(raw),2);
             Arrays.fill(raw,(byte)0);
-            if(!vault.edit().putString(id,data).commit())throw new IOException();
+            if(!vault.edit().putString(id,data).commit())throw new IOException("No se pudo guardar en el llavero");
             return "";
         }
-        String[] parts=vault.getString(id,"").split("\\.");
-        c.init(Cipher.DECRYPT_MODE,ks.getKey(alias,null),new GCMParameterSpec(128,Base64.decode(parts[0],2)));
+        String stored=vault.getString(id,"");
+        String[] parts=stored.split("\\.");
+        if(parts.length!=2)throw new IOException("Entrada del llavero ausente o dañada");
+        c.init(Cipher.DECRYPT_MODE,ksKey,new GCMParameterSpec(128,Base64.decode(parts[0],2)));
         c.updateAAD(id.getBytes("UTF-8"));
         byte[] key=c.doFinal(Base64.decode(parts[1],2));
         JSONArray out=new JSONArray();

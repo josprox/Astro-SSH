@@ -67,17 +67,17 @@ final class Documents {
             }
         }
     }
-    private String name(Uri uri){
+    private static String sanitizeName(String raw,String fallback){
+        if(raw==null)return fallback;
+        String clean=raw.replace('/','_').replace('\\','_').trim();
+        if(clean.isEmpty()||clean.equals(".")||clean.equals(".."))return fallback;
+        return clean;
+    }
+    private String name(Uri uri,String fallback){
         try(Cursor c=resolver.query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
-            if(c!=null&&c.moveToFirst()){
-                String n=c.getString(0);
-                if(n!=null&&!n.trim().isEmpty()){
-                    n=n.replace('/','_').replace('\\','_');
-                    if(!n.equals(".")&&!n.equals(".."))return n;
-                }
-            }
+            if(c!=null&&c.moveToFirst())return sanitizeName(c.getString(0),fallback);
         }catch(Exception ignored){}
-        return "archivo";
+        return fallback;
     }
     private void readTree(Uri uri,File dir,int depth)throws Exception{
         if(depth>64||!dir.mkdir())throw new IOException();
@@ -112,11 +112,11 @@ final class Documents {
                 File file;
                 if(kind.equals("tree")||kind.equals("destination")){
                     uri=DocumentsContract.buildDocumentUriUsingTree(uri,DocumentsContract.getTreeDocumentId(uri));
-                    file=child(stage,kind.equals("tree")?name(uri):"download");
+                    file=child(stage,kind.equals("tree")?name(uri,"folder"):"download");
                     if(kind.equals("tree"))readTree(uri,file,0);
                     else if(!file.mkdir())throw new IOException();
                 }else{
-                    file=child(stage,name(uri));
+                    file=child(stage,name(uri,hint.equals("key")?"key.pem":"archivo"));
                     if(kind.equals("open"))stream(resolver.openInputStream(uri),new FileOutputStream(file),hint.equals("key")?65536:Long.MAX_VALUE);
                 }
                 destinations.put(file.getPath(),uri);

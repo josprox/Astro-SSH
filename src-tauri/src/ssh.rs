@@ -261,14 +261,16 @@ pub async fn connect(
  a=rx.recv()=>match a{Some(Action::Bytes(s))=>ch.data_bytes(s.into_bytes()).await?,Some(Action::Resize(w,h))=>ch.window_change(w,h,0,0).await?,_=>{ch.close().await?;break}},
  msg=ch.wait()=>match msg{Some(ChannelMsg::Data{data}|ChannelMsg::ExtendedData{data,..})=>app.emit(&format!("out-{id}"),data.to_vec())?,Some(ChannelMsg::Failure)=>anyhow::bail!("PTY o shell rechazado"),None|Some(ChannelMsg::Close|ChannelMsg::Eof)=>break,_=>()}
  }} Ok(())}.await;
-        routes.lock().unwrap().clear();
-        app.state::<Sessions>().0.lock().unwrap().remove(&id);
-        let end = app
-            .state::<Db>()
-            .0
-            .lock()
-            .unwrap()
-            .execute("update history set ended=unixepoch() where id=?", [row]);
+        if let Ok(mut r) = crate::lock(&routes) {
+            r.clear();
+        }
+        if let Ok(mut s) = crate::lock(&app.state::<Sessions>().0) {
+            s.remove(&id);
+        }
+        let end = crate::lock(&app.state::<Db>().0).and_then(|c| {
+            c.execute("update history set ended=unixepoch() where id=?", [row])
+                .map_err(anyhow::Error::from)
+        });
         let _ = app.emit(
             &format!("end-{id}"),
             result

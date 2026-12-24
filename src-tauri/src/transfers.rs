@@ -246,6 +246,168 @@ pub async fn transfer(
     .map_err(err)?;
     result.map_err(err)
 }
+#[tauri::command]
+pub async fn local_transfer(
+    app: tauri::AppHandle,
+    db: tauri::State<'_, Db>,
+    sessions: tauri::State<'_, Sessions>,
+    jobs: tauri::State<'_, Jobs>,
+    id: String,
+    job: String,
+    remote: String,
+    local: String,
+    up: bool,
+    dir: bool,
+) -> Reply<()> {
+    let live = sessions.get(&id).map_err(err)?;
+    let s = live.fs().await.map_err(err)?;
+    let limit = load(&*crate::lock(&db.0).map_err(err)?)
+        .map_err(err)?
+        .settings
+        .parallel;
+    let flag = Arc::new(AtomicBool::new(false));
+    {
+        let mut map = crate::lock(&jobs.0).map_err(err)?;
+        if map.len() >= limit as usize {
+            return Err("Límite simultáneo alcanzado".into());
+        }
+        map.insert(job.clone(), flag.clone());
+    }
+    let result = copy_direct(&app, &job, s, remote.clone(), local, up, dir, &flag).await;
+    if let Ok(mut map) = crate::lock(&jobs.0) {
+        map.remove(&job);
+    }
+    let _ = crate::lock(&db.0).map(|c| {
+        let _ = record(
+            &c,
+            &live.host,
+            &format!(
+                "SFTP {} {} · {}",
+                if up { "↑" } else { "↓" },
+                remote,
+                if result.is_ok() {
+                    "Completada"
+                } else if flag.load(Ordering::Relaxed) {
+                    "Cancelada"
+                } else {
+                    "Fallida"
+                }
+            ),
+        );
+    });
+    result.map_err(err)
+}
+
+async fn copy_direct(
+    app: &tauri::AppHandle,
+    job: &str,
+    s: &SftpSession,
+    remote_base: String,
+    local_base: String,
+    up: bool,
+    dir: bool,
+    flag: &AtomicBool,
+) -> Result<()> {
+    valid(&remote_base)?;
+    let mut local_path = std::path::PathBuf::from(&local_base);
+    let mut remote_path = remote_base.clone();
+    if up {
+        let name = local_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or_else(|| anyhow::anyhow!("Nombre local inválido"))?;
+        remote_path = child(&remote_base, name)?;
+    } else {
+        let name = remote_path
+            .rsplit('/')
+            .next()
+            .ok_or_else(|| anyhow::anyhow!("Nombre remoto inválido"))?;
+        safe(name)?;
+        local_path.push(name);
+    }
+    let mut stack = vec![(local_path, remote_path, dir)];
+    while let Some((local, p, is_dir)) = stack.pop() {
+        ensure!(!flag.load(Ordering::Relaxed), "Cancelada");
+        let size = if up {
+            let m = fs::symlink_metadata(&local).await?;
+            ensure!(
+                !m.is_symlink() && (m.is_dir() || m.is_file()),
+                "Enlace local no permitido"
+            );
+            if is_dir {
+                s.create_dir(p.as_str()).await?;
+                let mut entries = fs::read_dir(&local).await?;
+                while let Some(e) = entries.next_entry().await? {
+                    let name = e
+                        .file_name()
+                        .into_string()
+                        .map_err(|_| anyhow::anyhow!("Nombre inválido"))?;
+                    stack.push((e.path(), child(&p, &name)?, e.file_type().await?.is_dir()))
+                }
+                continue;
+            }
+            m.len()
+        } else {
+            let m = s.symlink_metadata(p.as_str()).await?;
+            ensure!(
+                !m.is_symlink() && (m.is_dir() || m.is_regular()),
+                "Enlace remoto no permitido"
+            );
+            if is_dir {
+                fs::create_dir(&local).await?;
+                for e in s.read_dir(p.as_str()).await? {
+                    let n = e.file_name();
+                    let name = n.as_str();
+                    if matches!(name, "." | "..") {
+                        continue;
+                    }
+                    safe(name)?;
+                    stack.push((local.join(name), child(&p, name)?, e.metadata().is_dir()))
+                }
+                continue;
+            }
+            m.size
+                .ok_or_else(|| anyhow::anyhow!("Falta tamaño remoto"))?
+        };
+        let mut last = 0;
+        let mut progress = |done: u64| -> Result<()> {
+            if done == 0 || done == size || done - last >= 262144 {
+                app.emit(
+                    &format!("progress-{job}"),
+                    serde_json::json!({"local":local,"path":p,"size":size,"done":done}),
+                )?;
+                last = done
+            }
+            Ok(())
+        };
+        progress(0)?;
+        if up {
+            let src = fs::File::open(&local).await?;
+            let dst = create(s, &p).await?;
+            let result = stream(src, dst, flag, progress).await;
+            if result.as_ref().ok() != Some(&size) {
+                let _ = s.remove_file(p.as_str()).await;
+                result?;
+                anyhow::bail!("Tamaño modificado")
+            }
+        } else {
+            let src = s.open(p.as_str()).await?;
+            let dst = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&local)
+                .await?;
+            let result = stream(src, dst, flag, progress).await;
+            if result.as_ref().ok() != Some(&size) {
+                let _ = fs::remove_file(&local).await;
+                result?;
+                anyhow::bail!("Transferencia incompleta")
+            }
+        }
+    }
+    Ok(())
+}
+
 #[tokio::test]
 async fn large() -> Result<()> {
     let f = AtomicBool::new(false);

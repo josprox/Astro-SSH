@@ -21,7 +21,11 @@ pub fn entry(id: &str) -> Result<keyring::Entry> {
 pub struct Selection(Mutex<Option<(String, Zeroizing<String>)>>);
 
 pub(crate) fn inspect(pem: &str) -> Result<(&'static str, bool)> {
-    let first = pem.lines().next().unwrap_or_default();
+    let first = pem
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or_default();
     let format = if first.starts_with("PuTTY-User-Key-File-3:") {
         "PuTTY · PPK 3"
     } else if first.starts_with("PuTTY-User-Key-File-2:") {
@@ -56,32 +60,38 @@ pub async fn pick_key(selection: tauri::State<'_, Selection>) -> Reply<Option<se
     else {
         return Ok(None);
     };
-    crate::reply(|| {
-        let path = handle.path();
-        let mut bytes = Zeroizing::new(Vec::new());
-        std::fs::File::open(path)?
-            .take(65537)
-            .read_to_end(&mut bytes)?;
-        ensure!(
-            bytes.len() <= 65536,
-            "La clave supera 64 KiB. Selecciona solo el archivo de clave privada."
-        );
-        let text = std::str::from_utf8(&bytes)
-            .map_err(|_| anyhow::anyhow!("El archivo no es una clave de texto válida."))?
-            .trim_start_matches('\u{feff}');
-        let text = Zeroizing::new(text.replace("\r\n", "\n"));
-        let (format, locked) = inspect(&text)?;
-        let token = Uuid::new_v4().to_string();
-        let info = serde_json::json!({"token":token,"name":handle.file_name(),"format":format,"locked":locked});
-        *selection.0.lock().unwrap() = Some((token, text));
-        Ok(Some(info))
+    let (token, text, info) = tokio::task::spawn_blocking(move || {
+        crate::reply(|| {
+            let path = handle.path();
+            let mut bytes = Zeroizing::new(Vec::new());
+            std::fs::File::open(path)?
+                .take(65537)
+                .read_to_end(&mut bytes)?;
+            ensure!(
+                bytes.len() <= 65536,
+                "La clave supera 64 KiB. Selecciona solo el archivo de clave privada."
+            );
+            let text = std::str::from_utf8(&bytes)
+                .map_err(|_| anyhow::anyhow!("El archivo no es una clave de texto válida."))?
+                .trim_start_matches('\u{feff}');
+            let text = Zeroizing::new(text.replace("\r\n", "\n"));
+            let (format, locked) = inspect(&text)?;
+            let token = Uuid::new_v4().to_string();
+            let info = serde_json::json!({"token":token,"name":handle.file_name(),"format":format,"locked":locked});
+            Ok((token, text, info))
+        })
     })
+    .await
+    .map_err(crate::err)??;
+    *crate::lock(&selection.0).map_err(crate::err)? = Some((token, text));
+    Ok(Some(info))
 }
 #[tauri::command]
 pub fn discard_key(selection: tauri::State<Selection>, token: String) {
-    let mut slot = selection.0.lock().unwrap();
-    if slot.as_ref().is_some_and(|(id, _)| id == &token) {
-        *slot = None
+    if let Ok(mut slot) = crate::lock(&selection.0) {
+        if slot.as_ref().is_some_and(|(id, _)| id == &token) {
+            *slot = None
+        }
     }
 }
 pub fn key(raw: &str) -> Result<PrivateKey> {
@@ -106,7 +116,7 @@ pub async fn identity(
 ) -> Reply<String> {
     let pass = Zeroizing::new(password);
     crate::reply(|| {
-        let mut d = load(&db.0.lock().unwrap())?;
+        let mut d = load(&*crate::lock(&db.0)?)?;
         let old = d.identities.iter().find(|i| i.id == item.id).cloned();
         let mut public = String::new();
         let replacing = old.is_some() && action != "duplicate";
@@ -118,7 +128,7 @@ pub async fn identity(
                     .ok_or_else(|| anyhow::anyhow!("Identidad desconocida"))?
                     .kind
                     .clone();
-                let v = vault::read(&db.0.lock().unwrap(), &item.id)?;
+                let v = vault::read(&*crate::lock(&db.0)?, &item.id)?;
                 item.id.clear();
                 Some(v)
             }
@@ -134,7 +144,7 @@ pub async fn identity(
                     };
                     k.to_openssh(LineEnding::LF)?
                 } else {
-                    let slot = selection.0.lock().unwrap();
+                    let slot = crate::lock(&selection.0)?;
                     let (_, pem) = slot
                         .as_ref()
                         .filter(|(id, _)| Some(id) == token.as_ref())
@@ -154,7 +164,7 @@ pub async fn identity(
             }
             "public" => {
                 ensure!(old.is_some_and(|i| i.kind == "key"), "Clave desconocida");
-                return Ok(key(&vault::read(&db.0.lock().unwrap(), &item.id)?)?
+                return Ok(key(&vault::read(&*crate::lock(&db.0)?, &item.id)?)?
                     .public_key()
                     .to_openssh()?);
             }
@@ -168,7 +178,7 @@ pub async fn identity(
             }
             _ => anyhow::bail!("Falta la contraseña"),
         };
-        let c = db.0.lock().unwrap();
+        let mut c = crate::lock(&db.0)?;
         d = load(&c)?;
         if item.id.is_empty() {
             item.id = Uuid::new_v4().to_string();
@@ -194,7 +204,7 @@ pub async fn identity(
             target.identity = item.id.clone();
         }
         validate(&d)?;
-        let tx = c.unchecked_transaction()?;
+        let tx = c.transaction()?;
         save(&tx, &d)?;
         if action == "delete" {
             tx.execute("DELETE FROM sealed_credentials WHERE id=?", [&item.id])?;

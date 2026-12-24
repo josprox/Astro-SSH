@@ -245,9 +245,15 @@ export function Backups({ d, refresh }: { d: Data; refresh: () => void }) {
 	const [format, F] = useState("json"),
 		[password, P] = useState(""),
 		[showPass, SP] = useState(false),
-		[keys, K] = useState(false),
+		[keys, K] = useState(true),
 		[selected, S] = useState(d.hosts.map((h) => h.id)),
-		[view, V] = useState<{ data: Data; count: number }>(),
+		[view, V] = useState<{
+			data: Data;
+			count: number;
+			keysIncluded?: number;
+			keysMissing?: number;
+			passwordsIncluded?: number;
+		}>(),
 		[extras, E] = useState(true),
 		[settings, T] = useState(false),
 		[busy, B] = useState(false);
@@ -472,8 +478,7 @@ export function Backups({ d, refresh }: { d: Data; refresh: () => void }) {
 								<button
 									key={id}
 									type="button"
-									role="radio"
-									aria-checked={format === id}
+									aria-pressed={format === id}
 									className={`backupsFormatBtn${format === id ? " active" : ""}`}
 									onClick={() => F(id)}
 								>
@@ -572,6 +577,15 @@ export function Backups({ d, refresh }: { d: Data; refresh: () => void }) {
 							</span>
 						</label>
 					</div>
+					{typeof view.keysIncluded === "number" && (
+						<p className="backupsHint">
+							{view.count} secretos ({view.keysIncluded} claves SSH,{" "}
+							{view.passwordsIncluded ?? 0} contraseñas)
+							{(view.keysMissing ?? 0) > 0
+								? ` · Faltan ${view.keysMissing} clave(s) SSH privadas en esta copia; exporta como FSH con "Incluir también las claves privadas SSH" activo.`
+								: "."}
+						</p>
+					)}
 				</section>
 			)}
 

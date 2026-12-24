@@ -36,12 +36,12 @@ export function NavigationDock({
 	...route
 }: Route & { items: readonly Destination[] }) {
 	return (
-		<div className="dock" role="navigation" aria-label="Accesos rápidos">
+		<nav className="dock" aria-label="Accesos rápidos">
 			{items
 				.filter(([name]) => pinned.has(name))
 				.map((item) => (
 					<NavigationButton key={item[0]} destination={item} {...route} />
 				))}
-		</div>
+		</nav>
 	);
 }

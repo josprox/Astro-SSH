@@ -5,22 +5,201 @@
 	gap: 14px;
 	min-width: 0;
 }
+.sftpHostBar {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 12px;
+	background: color-mix(in srgb, var(--card) 92%, var(--bg));
+	border: 1px solid color-mix(in srgb, var(--line-strong) 70%, var(--line));
+	border-radius: 14px;
+	box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 5%, transparent);
+	flex-wrap: wrap;
+}
+.sftpHostChips {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: 1;
+	min-width: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+	padding: 1px 0;
+}
+.sftpHostChip {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	height: 34px;
+	padding: 0 13px 0 6px;
+	border-radius: var(--radius-pill);
+	background: var(--nav);
+	border: 1px solid var(--line);
+	color: var(--text);
+	font-size: 12.5px;
+	font-weight: 550;
+	white-space: nowrap;
+	flex-shrink: 0;
+	cursor: pointer;
+	transition:
+		background 120ms ease,
+		border-color 120ms ease,
+		color 120ms ease;
+}
+.sftpHostChip:hover {
+	background: var(--card-hover);
+	border-color: var(--line-strong);
+}
+.sftpHostChip.current {
+	background: color-mix(in srgb, var(--mint) 14%, var(--card));
+	border-color: color-mix(in srgb, var(--mint) 55%, transparent);
+	color: var(--text);
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--mint) 18%, transparent);
+}
+.sftpHostChip .servermark {
+	width: 22px;
+	height: 22px;
+	border-radius: 7px;
+}
+.sftpHostChip .servermark svg {
+	width: 12px;
+	height: 12px;
+}
+.sftpHostChip .servermark span {
+	font-size: 10px;
+}
+.sftpHostChip .dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: #34d399;
+	box-shadow: 0 0 6px rgba(52, 211, 153, 0.7);
+}
+.sftpHostBarSearch {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 32px;
+	padding: 0 12px;
+	border-radius: var(--radius-pill);
+	background: var(--field);
+	border: 1px solid var(--line);
+	color: var(--soft);
+	flex-shrink: 0;
+}
+.sftpHostBarSearch input {
+	width: 140px;
+	background: transparent;
+	border: 0;
+	padding: 0;
+	font-size: 12.5px;
+	color: var(--text);
+}
+.sftpHostBarSearch input:focus {
+	outline: none;
+	box-shadow: none;
+}
 .sftpSplit {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) clamp(260px, 26vw, 320px);
+	grid-template-columns: minmax(0, 1fr);
 	gap: 14px;
-	align-items: start;
+	align-items: stretch;
 	min-width: 0;
+}
+.sftpSplit.dual {
+	grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+}
+@media (min-width: 768px) {
+	.sftpSplit {
+		height: calc(100dvh - 235px);
+		min-height: 360px;
+	}
+	.sftpSplit .sftpPane {
+		height: 100%;
+		min-height: 0;
+	}
+	.sftpSplit .sftpList {
+		flex: 1;
+		min-height: 0;
+		max-height: none;
+	}
+	.sftpSplit .sftpFooter {
+		margin-top: auto;
+	}
+}
+@media (max-width: 900px) {
+	.sftpSplit.dual {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+.sftpPane.dropActive {
+	border-color: var(--mint);
+	box-shadow:
+		0 0 0 2px color-mix(in srgb, var(--mint) 40%, transparent),
+		0 14px 36px rgba(0, 0, 0, 0.3);
+}
+.sftpDropBanner {
+	padding: 10px 14px;
+	margin: 4px 0 6px;
+	border-radius: 10px;
+	border: 1px dashed var(--mint);
+	background: color-mix(in srgb, var(--mint) 12%, transparent);
+	color: var(--mint);
+	font-size: 12.5px;
+	font-weight: 600;
+	text-align: center;
+}
+.sftpRow.dropTargetFolder {
+	background: color-mix(in srgb, var(--mint) 20%, var(--card));
+	border: 1px dashed var(--mint);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mint) 35%, transparent);
+}
+@media (max-width: 767px) {
+	.sftpHostChip {
+		min-height: 36px;
+	}
+	.sftpHostBarSearch {
+		width: 100%;
+	}
+	.sftpHostBarSearch input {
+		width: 100%;
+	}
+}
+.sftpLocalFilter {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 0 9px;
+	height: 26px;
+	border-radius: var(--radius-pill);
+	background: var(--field);
+	border: 1px solid var(--line);
+	color: var(--soft);
+	flex-shrink: 0;
+}
+.sftpLocalFilter input {
+	width: 105px;
+	background: transparent;
+	border: 0;
+	padding: 0;
+	font-size: 11.5px;
+	color: var(--text);
+}
+.sftpLocalFilter input:focus {
+	outline: none;
+	box-shadow: none;
 }
 .sftpPane {
 	display: flex;
 	flex-direction: column;
-	background: var(--card);
-	border: 1px solid var(--line);
-	border-radius: var(--radius-xl);
+	background: color-mix(in srgb, var(--card) 94%, var(--bg));
+	border: 1px solid color-mix(in srgb, var(--line-strong) 75%, var(--line));
+	border-radius: 18px;
 	overflow: hidden;
 	min-width: 0;
-	box-shadow: var(--shadow-sm);
+	box-shadow:
+		inset 0 1px 0 color-mix(in srgb, #fff 5%, transparent),
+		0 10px 30px rgba(0, 0, 0, 0.22);
 }
 .sftpPaneHead {
 	display: flex;
@@ -166,13 +345,62 @@
 	font-size: 12.5px;
 	color: var(--text);
 }
+.sftpQuickPins {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 7px 14px;
+	border-bottom: 1px solid var(--line);
+	background: color-mix(in srgb, var(--bg) 35%, var(--nav));
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.sftpQuickPins button {
+	height: 26px;
+	padding: 0 11px;
+	border-radius: var(--radius-pill);
+	font-size: 11.5px;
+	font-weight: 550;
+	font-family: var(--font-mono);
+	background: transparent;
+	border: 1px solid transparent;
+	color: var(--soft);
+	flex-shrink: 0;
+	cursor: pointer;
+	transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.sftpQuickPins button:hover {
+	background: var(--card-hover);
+	color: var(--text);
+	border-color: var(--line);
+}
+.sftpQuickPins button.active {
+	background: color-mix(in srgb, var(--mint) 14%, transparent);
+	border-color: color-mix(in srgb, var(--mint) 36%, transparent);
+	color: var(--mint);
+}
 .sftpTableHead,
 .sftpRow {
 	display: grid;
-	grid-template-columns: minmax(0, 1.8fr) 150px 92px 104px;
+	grid-template-columns: minmax(0, 1.9fr) 154px 112px 92px;
 	align-items: center;
 	gap: 12px;
 	padding: 0 16px;
+}
+.sftpTypeCell {
+	color: var(--soft);
+	font-size: 12px;
+}
+.sftpFooter {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 7px 16px;
+	border-top: 1px solid var(--line);
+	background: color-mix(in srgb, var(--bg) 40%, var(--nav));
+	font-size: 11.5px;
+	color: var(--soft);
+	font-variant-numeric: tabular-nums;
 }
 .sftpTableHead {
 	height: 36px;
@@ -197,13 +425,16 @@
 }
 .sftpList.cards {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-	gap: 8px;
+	grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+	gap: 10px;
+	padding: 12px;
 	align-content: start;
 }
 .sftpRow {
 	width: 100%;
 	height: 44px;
+	min-height: 40px;
+	flex-shrink: 0;
 	border-radius: var(--radius-md);
 	border: 1px solid transparent;
 	background: transparent;
@@ -216,6 +447,15 @@
 	transition:
 		background 120ms var(--ease),
 		border-color 120ms var(--ease);
+}
+.sftpLocalHead,
+.sftpLocalRow {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 88px;
+}
+.sftpLocalRow .sftpName span {
+	color: var(--text);
+	min-width: 0;
 }
 .sftpRow:hover {
 	background: var(--card-hover);
@@ -249,21 +489,40 @@
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
-	height: 86px;
-	padding: 12px;
-	gap: 6px;
+	height: 112px;
+	padding: 14px 12px;
+	gap: 8px;
 	text-align: center;
-	border: 1px solid var(--line);
-	background: var(--nav);
+	border-radius: 14px;
+	border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+	background: color-mix(in srgb, var(--nav) 88%, var(--card));
+	transition:
+		transform 120ms var(--ease),
+		background 120ms var(--ease),
+		border-color 120ms var(--ease);
+}
+.sftpList.cards .sftpRow:hover {
+	transform: translateY(-1px);
+	background: var(--card-hover);
+	border-color: var(--line-strong);
+}
+.sftpList.cards .sftpRow.chosen {
+	background: color-mix(in srgb, var(--mint) 12%, var(--card));
+	border-color: color-mix(in srgb, var(--mint) 52%, transparent);
 }
 .sftpList.cards .sftpName {
 	flex-direction: column;
-	gap: 6px;
+	gap: 8px;
 	width: 100%;
+}
+.sftpList.cards .sftpName svg {
+	width: 32px;
+	height: 32px;
 }
 .sftpList.cards .sftpName span {
 	width: 100%;
 	text-align: center;
+	font-size: 12.5px;
 }
 .sftpList.cards .sftpRow small {
 	display: none;

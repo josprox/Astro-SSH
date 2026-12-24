@@ -70,42 +70,62 @@ export function WindowBar({
 					<FolderOpen />
 					SFTP
 				</button>
-				{tabs.map((t) => (
-					<div
-						className={
-							"sessiontab " +
-							(t.closed ? "ended " : "") +
-							(terminal && t.id === active ? "current" : "")
-						}
-						key={t.id}
-						data-session={t.id}
-					>
-						<button
-							type="button"
-							title={t.h.user + "@" + t.h.address}
-							onClick={() => {
-								select(t.id);
-								go("Terminal");
-							}}
+				{tabs.map((t) => {
+					const isSftp = t.kind === "SFTP";
+					const isCurrent =
+						t.id === active && ((isSftp && files) || (!isSftp && terminal));
+					return (
+						<div
+							className={
+								"sessiontab " +
+								(t.closed ? "ended " : "") +
+								(isCurrent ? "current" : "")
+							}
+							key={t.id}
+							data-session={t.id}
 						>
-							{t.closed ? <Unplug /> : <TerminalSquare />}
-							<span className="truncate">{t.h.name}</span>
-						</button>
-						<button
-							type="button"
-							title="Cerrar sesión"
-							onClick={() => close(t)}
-						>
-							<X />
-						</button>
-					</div>
-				))}
+							<button
+								type="button"
+								title={
+									(isSftp ? "SFTP · " : "Terminal · ") +
+									t.h.user +
+									"@" +
+									t.h.address
+								}
+								onClick={() => {
+									select(t.id);
+									go(isSftp ? "SFTP" : "Terminal");
+								}}
+							>
+								{t.closed ? (
+									<Unplug />
+								) : isSftp ? (
+									<FolderOpen />
+								) : (
+									<TerminalSquare />
+								)}
+								<span className="truncate">{t.h.name}</span>
+							</button>
+							<button
+								type="button"
+								title="Cerrar sesión"
+								onClick={() => close(t)}
+							>
+								<X />
+							</button>
+						</div>
+					);
+				})}
 			</div>
 			<button type="button" title="Nueva conexión · Ctrl+N" onClick={create}>
 				<Plus />
 			</button>
 			<div className="dragspace" data-tauri-drag-region />
-			<div className="themeswitch" role="group" aria-label="Tema de la aplicación">
+			<fieldset
+				className="themeswitch"
+				style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}
+				aria-label="Tema de la aplicación"
+			>
 				{(
 					[
 						["light", Sun, "Tema claro"],
@@ -124,7 +144,7 @@ export function WindowBar({
 						<Icon />
 					</button>
 				))}
-			</div>
+			</fieldset>
 			<div className="winbuttons">
 				<button
 					type="button"

@@ -1,3 +1,11 @@
+import {
+	getDragItem,
+	LOCAL_DRAG_MIME,
+	LocalPane,
+	REMOTE_DRAG_MIME,
+	setDragItem,
+} from "./LocalPane";
+import { FileGlyph, fileTypeLabel } from "./sftpIcons";
 import { mobile, invoke, listen } from "./runtime";
 import { decide, askText, inform } from "./Dialogs";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -99,7 +107,24 @@ export function Explorer({
 	const [id, I] = useState(""),
 		[listing, L] = useState<Listing>({ path: ".", files: [] }),
 		[sel, S] = useState<FileInfo>(),
-		[grid, G] = useState(false),
+		[grid, G] = useState(() => {
+			try {
+				return localStorage.getItem("astro.sftp_grid") === "1";
+			} catch {
+				return false;
+			}
+		}),
+		[showLocal, setShowLocal] = useState(() => {
+			if (mobile) return false;
+			try {
+				const saved = localStorage.getItem("astro.sftp_show_local");
+				return saved === null ? true : saved === "1";
+			} catch {
+				return true;
+			}
+		}),
+		[dropRemote, setDropRemote] = useState(false),
+		[dropFolder, setDropFolder] = useState<string | null>(null),
 		[q, Q] = useState(""),
 		[hostQuery, setHostQuery] = useState(""),
 		[editingPath, setEditingPath] = useState(false),
@@ -404,6 +429,74 @@ export function Explorer({
 		["delete", "Eliminar", Trash2],
 	] as const;
 
+	function directTransfer(
+		remotePath: string,
+		localPath: string,
+		up: boolean,
+		dir: boolean,
+	) {
+		if (!id) {
+			report("Selecciona o conecta un servidor primero.");
+			return;
+		}
+		const job = crypto.randomUUID();
+		const targetSession = id;
+		J((old) => [
+			...old,
+			{
+				job,
+				id: targetSession,
+				path: remotePath,
+				source: remotePath,
+				local: localPath,
+				up,
+				dir,
+				size: 0,
+				done: 0,
+				start: Date.now(),
+				status: "En curso",
+			},
+		]);
+		run(
+			(async () => {
+				let off = () => {};
+				try {
+					off = await listen<Pick<Job, "path" | "local" | "size" | "done">>(
+						"progress-" + job,
+						(e) =>
+							J((old) =>
+								old.map((j) =>
+									j.job === job ? { ...j, ...e.payload } : j,
+								),
+							),
+					);
+					await invoke("local_transfer", {
+						id: targetSession,
+						job,
+						remote: remotePath,
+						local: localPath,
+						up,
+						dir,
+					});
+					J((old) =>
+						old.map((j) =>
+							j.job === job ? { ...j, status: "Completada" } : j,
+						),
+					);
+					if (up) await load();
+				} catch (e) {
+					J((old) =>
+						old.map((j) =>
+							j.job === job ? { ...j, status: String(e) } : j,
+						),
+					);
+					report(e);
+				} finally {
+					off();
+				}
+			})(),
+		);
+	}
 	const visibleFiles = listing.files
 		.filter((f) => match(q, f.name))
 		.sort(
@@ -421,9 +514,105 @@ export function Explorer({
 
 	return (
 		<div className="sftpShell">
-			<div className="sftpSplit">
-				{/* Left Main Pane: Remote Browser or Editor */}
-				<section className="sftpPane">
+			{/* Top Horizontal Host & Session Chips Bar */}
+			<section className="sftpHostBar" aria-label="Servidores SFTP">
+				<div className="sftpHostChips">
+					{filteredTabs.map((t) => (
+						<button
+							key={t.id}
+							type="button"
+							title={`${t.h.user}@${t.h.address}`}
+							className={"sftpHostChip " + (id === t.id ? "current" : "")}
+							onClick={() => switchTo(t.id)}
+						>
+							<ServerMark host={t.h} />
+							<span>{t.h.name}</span>
+							<span className="dot" />
+						</button>
+					))}
+					{filteredHosts
+						.filter((h) => !tabs.some((t) => t.h.id === h.id))
+						.map((h) => (
+							<button
+								key={h.id}
+								type="button"
+								title={`Conectar a ${h.user}@${h.address}`}
+								className="sftpHostChip"
+								onClick={() => onConnectHost(h)}
+							>
+								<ServerMark host={h} />
+								<span>{h.name}</span>
+							</button>
+						))}
+					{!filteredTabs.length && !filteredHosts.length && (
+						<small style={{ padding: "0 8px" }}>Sin hosts</small>
+					)}
+				</div>
+				<div className="sftpHostBarSearch">
+					<Search size={13} />
+					<input
+						placeholder="Filtrar host…"
+						aria-label="Filtrar hosts SFTP"
+						value={hostQuery}
+						onChange={(e) => setHostQuery(e.target.value)}
+					/>
+				</div>
+			</section>
+
+			<div className={showLocal ? "sftpSplit dual" : "sftpSplit single"}>
+				{showLocal && (
+					<LocalPane
+						connected={Boolean(id)}
+						onUpload={(localPath, isDir) =>
+							directTransfer(path, localPath, true, isDir)
+						}
+						onDropRemote={(remotePath, localDir, isDir) =>
+							directTransfer(remotePath, localDir, false, isDir)
+						}
+					/>
+				)}
+				{/* Main Pane: Remote Browser or Editor */}
+				<section
+					aria-label="Explorador SFTP remoto"
+					className={"sftpPane " + (dropRemote ? "dropActive" : "")}
+					onDragOver={(e) => {
+						const drag = getDragItem();
+						if (
+							id &&
+							(drag?.source === "local" ||
+								e.dataTransfer.types.includes(LOCAL_DRAG_MIME))
+						) {
+							e.preventDefault();
+							e.dataTransfer.dropEffect = "copy";
+							if (!dropRemote) setDropRemote(true);
+						}
+					}}
+					onDragLeave={(e) => {
+						if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+							setDropRemote(false);
+							setDropFolder(null);
+						}
+					}}
+					onDrop={(e) => {
+						setDropRemote(false);
+						setDropFolder(null);
+						if (!id) return;
+						const drag = getDragItem();
+						if (drag?.source === "local") {
+							e.preventDefault();
+							setDragItem(null);
+							directTransfer(path, drag.path, true, drag.dir);
+							return;
+						}
+						const raw = e.dataTransfer.getData(LOCAL_DRAG_MIME);
+						if (!raw) return;
+						e.preventDefault();
+						try {
+							const payload = JSON.parse(raw) as { path: string; dir: boolean };
+							directTransfer(path, payload.path, true, payload.dir);
+						} catch {}
+					}}
+				>
 					{edit ? (
 						<>
 							<div className="sftpEditHead">
@@ -514,9 +703,39 @@ export function Explorer({
 										</button>
 										<button
 											type="button"
+											className={showLocal ? "active" : ""}
+											title="Mostrar/ocultar explorador local"
+											onClick={() =>
+												setShowLocal((v) => {
+													const next = !v;
+													try {
+														localStorage.setItem(
+															"astro.sftp_show_local",
+															next ? "1" : "0",
+														);
+													} catch {}
+													return next;
+												})
+											}
+										>
+											{showLocal ? "Ocultar local" : "Panel local"}
+										</button>
+										<button
+											type="button"
 											className="iconbtn"
 											title="Cambiar vista"
-											onClick={() => G(!grid)}
+											onClick={() =>
+												G((v) => {
+													const next = !v;
+													try {
+														localStorage.setItem(
+															"astro.sftp_grid",
+															next ? "1" : "0",
+														);
+													} catch {}
+													return next;
+												})
+											}
 										>
 											{grid ? <List /> : <LayoutGrid />}
 										</button>
@@ -568,7 +787,9 @@ export function Explorer({
 
 										{editingPath ? (
 											<input
-												autoFocus
+												ref={(el) => {
+													if (el) el.focus();
+												}}
 												key={path}
 												className="sftpPathInput"
 												defaultValue={path}
@@ -580,6 +801,7 @@ export function Explorer({
 												}}
 											/>
 										) : (
+											/* biome-ignore lint/a11y/noStaticElementInteractions: doble clic opcional para editar ruta */
 											<div
 												className="sftpCrumbs"
 												onDoubleClick={() => setEditingPath(true)}
@@ -628,12 +850,32 @@ export function Explorer({
 										</button>
 									</div>
 
+									<div className="sftpQuickPins">
+										{[
+											["/", "Raíz"],
+											[".", "Home"],
+											["/etc", "/etc"],
+											["/var/log", "/var/log"],
+											["/opt", "/opt"],
+											["/tmp", "/tmp"],
+										].map(([target, label]) => (
+											<button
+												key={target}
+												type="button"
+												className={path === target ? "active" : ""}
+												onClick={() => run(load(target))}
+											>
+												{label}
+											</button>
+										))}
+									</div>
+
 									{!grid && (
 										<div className="sftpTableHead">
 											<span>Nombre</span>
 											<span>Modificado</span>
-											<span>Tamaño</span>
-											<span>Tipo / Perm.</span>
+											<span>Tipo</span>
+											<span style={{ textAlign: "right" }}>Tamaño</span>
 										</div>
 									)}
 
@@ -654,21 +896,116 @@ export function Explorer({
 											])
 										}
 									>
+										{dropRemote && (
+											<div className="sftpDropBanner">
+												Suelta aquí para subir a {dropFolder ?? path}
+											</div>
+										)}
 										{busy ? (
 											<div className="sftpEmpty">Leyendo directorio…</div>
 										) : !visibleFiles.length ? (
 											<div className="sftpEmpty">
-												<Folder />
+												<Folder size={34} color="#f5b942" fill="#f5b94226" />
 												<span>
-													{q ? "Sin coincidencias para este filtro" : "Directorio vacío"}
+													{q
+														? "Sin coincidencias para este filtro"
+														: "Directorio vacío"}
 												</span>
 											</div>
 										) : (
 											visibleFiles.map((f) => (
 												<button
 													type="button"
+													draggable
+													onDragStart={(e) => {
+														setDragItem({
+															source: "remote",
+															path: f.path,
+															dir: f.dir,
+															name: f.name,
+														});
+														e.dataTransfer.setData(
+															REMOTE_DRAG_MIME,
+															JSON.stringify({ path: f.path, dir: f.dir }),
+														);
+														e.dataTransfer.setData("text/plain", f.path);
+														e.dataTransfer.effectAllowed = "copy";
+													}}
+													onDragEnd={() => {
+														setDragItem(null);
+														setDropFolder(null);
+													}}
+													onDragOver={
+														f.dir
+															? (e) => {
+																	const drag = getDragItem();
+																	if (
+																		id &&
+																		(drag?.source === "local" ||
+																			e.dataTransfer.types.includes(
+																				LOCAL_DRAG_MIME,
+																			))
+																	) {
+																		e.preventDefault();
+																		e.stopPropagation();
+																		e.dataTransfer.dropEffect = "copy";
+																		setDropRemote(true);
+																		setDropFolder(f.path);
+																	}
+																}
+															: undefined
+													}
+													onDragLeave={
+														f.dir
+															? () => {
+																	if (dropFolder === f.path)
+																		setDropFolder(null);
+																}
+															: undefined
+													}
+													onDrop={
+														f.dir
+															? (e) => {
+																	const drag = getDragItem();
+																	const raw =
+																		e.dataTransfer.getData(LOCAL_DRAG_MIME);
+																	if (!id || (drag?.source !== "local" && !raw))
+																		return;
+																	e.preventDefault();
+																	e.stopPropagation();
+																	setDropRemote(false);
+																	setDropFolder(null);
+																	if (drag?.source === "local") {
+																		setDragItem(null);
+																		directTransfer(
+																			f.path,
+																			drag.path,
+																			true,
+																			drag.dir,
+																		);
+																		return;
+																	}
+																	try {
+																		const payload = JSON.parse(raw) as {
+																			path: string;
+																			dir: boolean;
+																		};
+																		directTransfer(
+																			f.path,
+																			payload.path,
+																			true,
+																			payload.dir,
+																		);
+																	} catch {}
+																}
+															: undefined
+													}
 													key={f.path}
-													className={"sftpRow " + (sel === f ? "chosen" : "")}
+													className={
+														"sftpRow " +
+														(sel === f ? "chosen " : "") +
+														(dropFolder === f.path ? "dropTargetFolder" : "")
+													}
 													onClick={() => S(f)}
 													onDoubleClick={() => run(action("open", f))}
 													onContextMenu={(e) => {
@@ -687,17 +1024,19 @@ export function Explorer({
 													}}
 												>
 													<span className="sftpName">
-														{f.dir ? (
-															<Folder color="#3b9eff" fill="#3b9eff26" />
-														) : (
-															<FileText />
-														)}
+														<FileGlyph
+															name={f.name}
+															dir={f.dir}
+															size={grid ? 32 : 19}
+														/>
 														<span className="truncate">{f.name}</span>
 													</span>
 													<small className="hide-sm">{date(f.time)}</small>
-													<small>{f.dir ? "—" : bytes(f.size)}</small>
-													<small className="hide-sm" style={{ fontFamily: "var(--font-mono)" }}>
-														{f.dir ? "carpeta" : f.mode}
+													<small className="hide-sm sftpTypeCell">
+														{fileTypeLabel(f.name, f.dir)}
+													</small>
+													<small style={{ textAlign: "right" }}>
+														{f.dir ? "—" : bytes(f.size)}
 													</small>
 												</button>
 											))
@@ -706,7 +1045,8 @@ export function Explorer({
 
 									{sel && (
 										<div className="sftpDetailBar">
-											<b className="truncate" style={{ maxWidth: 200 }}>
+											<FileGlyph name={sel.name} dir={sel.dir} size={18} />
+											<b className="truncate" style={{ maxWidth: 220 }}>
 												{sel.name}
 											</b>
 											<small style={{ fontFamily: "var(--font-mono)" }}>
@@ -733,76 +1073,26 @@ export function Explorer({
 											</button>
 										</div>
 									)}
+
+									<div className="sftpFooter">
+										<span>
+											{visibleFiles.length}{" "}
+											{visibleFiles.length === 1 ? "elemento" : "elementos"}
+											{sel
+												? ` · 1 seleccionado${sel.dir ? " (carpeta)" : ` · ${bytes(sel.size)}`}`
+												: ""}
+										</span>
+										<span className="grow" />
+										<small style={{ fontFamily: "var(--font-mono)" }}>
+											{sel ? `${sel.mode} · ` : ""}
+											{path}
+										</small>
+									</div>
 								</>
 							)}
 						</>
 					)}
 				</section>
-
-				{/* Right Rail: Termius-style Host / Session Selector */}
-				<aside className="sftpPane">
-					<div className="sftpRailHead">
-						<strong>Seleccionar host</strong>
-						<div className="sftpRailSearch">
-							<Search size={15} />
-							<input
-								placeholder="Buscar host o sesión…"
-								value={hostQuery}
-								onChange={(e) => setHostQuery(e.target.value)}
-							/>
-						</div>
-					</div>
-					<div className="sftpRailList">
-						{filteredTabs.length > 0 && (
-							<>
-								<div className="sftpRailLabel">Sesiones abiertas</div>
-								{filteredTabs.map((t) => (
-									<button
-										key={t.id}
-										type="button"
-										className={"sftpHostItem " + (id === t.id ? "current" : "")}
-										onClick={() => switchTo(t.id)}
-									>
-										<ServerMark host={t.h} />
-										<span className="grow truncate">
-											<b>{t.h.name}</b>
-											<small>
-												{t.h.user}@{t.h.address}
-											</small>
-										</span>
-										<span className="dot" />
-									</button>
-								))}
-							</>
-						)}
-
-						<div className="sftpRailLabel">Hosts guardados</div>
-						{!filteredHosts.length ? (
-							<small style={{ padding: "8px 10px" }}>Sin hosts guardados</small>
-						) : (
-							filteredHosts.map((h) => (
-								<button
-									key={h.id}
-									type="button"
-									className="sftpHostItem"
-									onClick={() => {
-										const open = tabs.find((t) => t.h.id === h.id);
-										if (open) switchTo(open.id);
-										else onConnectHost(h);
-									}}
-								>
-									<ServerMark host={h} />
-									<span className="grow truncate">
-										<b>{h.name}</b>
-										<small>
-											ssh · {h.user}@{h.address}
-										</small>
-									</span>
-								</button>
-							))
-						)}
-					</div>
-				</aside>
 			</div>
 
 			{/* Transfer Queue */}

@@ -2,6 +2,7 @@ mod backup;
 mod config;
 mod credentials;
 mod forward;
+mod local_fs;
 mod platform;
 mod sftp;
 mod ssh;
@@ -14,6 +15,12 @@ fn err(e: impl std::fmt::Display) -> String {
 }
 fn reply<T>(f: impl FnOnce() -> anyhow::Result<T>) -> Reply<T> {
     f().map_err(err)
+}
+pub(crate) fn lock<T>(
+    m: &std::sync::Mutex<T>,
+) -> anyhow::Result<std::sync::MutexGuard<'_, T>> {
+    m.lock()
+        .map_err(|_| anyhow::anyhow!("Estado interno temporalmente bloqueado"))
 }
 
 #[cfg(target_os = "android")]
@@ -61,6 +68,8 @@ pub fn run() {
             sftp::remote,
             transfers::cancel,
             transfers::transfer,
+            transfers::local_transfer,
+            local_fs::local_list,
             backup::export,
             backup::preview,
             backup::restore,

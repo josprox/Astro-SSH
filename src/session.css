@@ -66,9 +66,21 @@
 	align-items: stretch;
 	gap: 0;
 }
+.screenpane {
+	margin: 8px 8px 8px 10px;
+	border-radius: 14px;
+	border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+	background: radial-gradient(
+		ellipse 80% 50% at 50% 0%,
+		color-mix(in srgb, var(--accent) 4%, transparent),
+		var(--paper) 60%
+	);
+	box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent);
+	overflow: hidden;
+}
 .emulator {
 	position: absolute;
-	inset: 12px 4px 6px 14px;
+	inset: 14px 10px 10px 16px;
 }
 .emulator .xterm {
 	height: 100%;
@@ -164,27 +176,38 @@
 	}
 }
 .sessionpanel {
-	width: clamp(288px, 24vw, 352px);
+	width: clamp(292px, 24vw, 356px);
 	display: flex;
 	flex-direction: column;
-	background: var(--surface);
+	background: color-mix(in srgb, var(--surface) 92%, var(--paper));
+	backdrop-filter: blur(8px);
 	border-radius: 14px;
-	margin: 8px 9px 8px 0;
+	margin: 8px 10px 8px 0;
 	overflow: hidden;
-	border: 1px solid var(--line);
+	border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
 }
 .paneltabs {
-	padding: 10px 12px;
+	padding: 8px 10px;
 	border-bottom: 1px solid var(--line);
-	gap: 6px;
+	gap: 4px;
+	background: color-mix(in srgb, var(--paper) 35%, transparent);
 }
 .paneltabs button,
 .statusline button,
 .termfind button {
 	background: transparent;
-	border: 0;
-	padding: 7px;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	padding: 6px 7px;
 	color: var(--soft);
+	transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.paneltabs button[aria-pressed="true"],
+.statusline button[aria-pressed="true"] {
+	background: color-mix(in srgb, var(--accent) 14%, transparent);
+	border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+	color: var(--accent);
 }
 .panelcontent,
 .appearance {
@@ -213,15 +236,16 @@
 }
 .termfind {
 	position: absolute;
-	right: 10px;
-	background: var(--surface);
-	border: 1px solid var(--line);
-	border-radius: 10px;
-	padding: 5px;
-	box-shadow: 0 8px 24px #0004;
+	right: 12px;
+	background: color-mix(in srgb, var(--surface) 90%, var(--paper));
+	backdrop-filter: blur(10px);
+	border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
+	border-radius: 12px;
+	padding: 6px;
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
 	z-index: 4;
-	gap: 3px;
-	top: 8px;
+	gap: 4px;
+	top: 10px;
 	max-width: 95%;
 }
 .touchkeys {
@@ -245,13 +269,18 @@
 }
 .statusline {
 	font-size: 12px;
+	min-height: 36px;
 	padding: 4px 12px;
-	border-top: 1px solid var(--line);
-	background: var(--surface);
-	gap: 7px;
+	border-top: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+	background: color-mix(in srgb, var(--surface) 88%, var(--paper));
+	gap: 8px;
 	color: var(--soft);
 	font-variant-numeric: tabular-nums;
 	flex-shrink: 0;
+}
+.statusline .lit {
+	color: #34d399;
+	text-shadow: 0 0 8px rgba(52, 211, 153, 0.65);
 }
 .statusline button {
 	font-size: 12px;

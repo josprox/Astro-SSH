@@ -48,7 +48,12 @@ export type Snapshot = {
 	}[];
 	known: [string, string][];
 };
-export type Tab = { id: string; h: Host; closed?: boolean };
+export type Tab = {
+	id: string;
+	h: Host;
+	closed?: boolean;
+	kind?: "Terminal" | "SFTP";
+};
 export const fresh = (): Host => ({
 	id: crypto.randomUUID(),
 	name: "",

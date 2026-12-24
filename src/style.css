@@ -374,6 +374,7 @@ aside p,
 	display: flex;
 	flex-direction: column;
 	height: 100vh;
+	/* biome-ignore lint/suspicious/noDuplicateProperties: fallback para WebViews antiguos */
 	height: 100dvh;
 	background:
 		radial-gradient(ellipse 60% 45% at 15% 0%, var(--nebula-a), transparent 65%),

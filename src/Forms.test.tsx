@@ -69,3 +69,23 @@ it("omite duplicados y espera confirmación al restaurar", async () => {
 		}),
 	);
 });
+it("incluye claves privadas SSH por defecto al exportar FSH y muestra claves faltantes al abrir copia", async () => {
+	vi.mocked(invoke).mockResolvedValue({
+		data,
+		count: 1,
+		keysIncluded: 0,
+		keysMissing: 2,
+		passwordsIncluded: 1,
+	});
+	render(<Backups d={data} refresh={vi.fn()} />);
+	fireEvent.click(screen.getByRole("button", { name: /FSH/i }));
+	const checkbox = screen.getByLabelText(
+		/Incluir también las claves privadas/i,
+	) as HTMLInputElement;
+	expect(checkbox.checked).toBe(true);
+	fireEvent.click(screen.getByText("Abrir copia"));
+	await screen.findByText(/Faltan 2 clave\(s\) SSH privadas/i);
+	expect(
+		screen.getByText(/\(0 claves SSH, 1 contraseñas\)/i),
+	).toBeTruthy();
+});

@@ -87,11 +87,8 @@ pub async fn tunnel(
                 .await
                 .map_err(err)?
         }
-        live.routes.lock().unwrap().remove(&key);
+        crate::lock(&live.routes).map_err(err)?.remove(&key);
         return Ok(());
-    }
-    if live.routes.lock().unwrap().contains_key(&key) {
-        return Err("Túnel existente".into());
     }
     let (stop, mut rx) = watch::channel(());
     let route = Route {
@@ -99,15 +96,30 @@ pub async fn tunnel(
         port,
         stop,
     };
+    {
+        let mut routes = crate::lock(&live.routes).map_err(err)?;
+        if routes.contains_key(&key) {
+            return Err("Túnel existente".into());
+        }
+        routes.insert(key.clone(), route);
+    }
     if kind == "remote" {
-        live.handle
-            .tcpip_forward("127.0.0.1", bind.into())
-            .await
-            .map_err(err)?;
-        live.routes.lock().unwrap().insert(key, route);
+        if let Err(e) = live.handle.tcpip_forward("127.0.0.1", bind.into()).await {
+            if let Ok(mut routes) = crate::lock(&live.routes) {
+                routes.remove(&key);
+            }
+            return Err(err(e));
+        }
     } else {
-        let listener = TcpListener::bind(("127.0.0.1", bind)).await.map_err(err)?;
-        live.routes.lock().unwrap().insert(key, route);
+        let listener = match TcpListener::bind(("127.0.0.1", bind)).await {
+            Ok(l) => l,
+            Err(e) => {
+                if let Ok(mut routes) = crate::lock(&live.routes) {
+                    routes.remove(&key);
+                }
+                return Err(err(e));
+            }
+        };
         tokio::spawn(async move {
             loop {
                 tokio::select! {

@@ -68,6 +68,7 @@ import {
 	type Mode,
 } from "./Keyring";
 import { Modal, HostForm, Backups } from "./Forms";
+import { CommandPalette } from "./CommandPalette";
 import { Console, login } from "./Terminal";
 const Explorer = lazy(() =>
 	import("./Explorer").then((m) => ({ default: m.Explorer })),
@@ -105,7 +106,7 @@ function App() {
 	const [snapshot, V] = useState<Snapshot>(),
 		[error, Err] = useState(""),
 		[notice, Info] = useState(""),
-		[page, P] = useState("Servidores"),
+		[page, P] = useState("Inicio"),
 		[side, Side] = useState(() => !isNarrowViewport()),
 		[right, Right] = useState(false),
 		[q, Q] = useState(""),
@@ -127,7 +128,9 @@ function App() {
 		[choosing, Choosing] = useState(false),
 		[publicKey, View] = useState(""),
 		[fromEditor, FromEditor] = useState(false),
-		[settingsTab, SettingsTab] = useState("General");
+		[settingsTab, SettingsTab] = useState("General"),
+		[paletteOpen, SetPaletteOpen] = useState(false),
+		[knownQuery, SetKnownQuery] = useState("");
 	function launch(action: Mode, item?: Identity, inside = false) {
 		if (choosing) return;
 		run(
@@ -217,10 +220,10 @@ function App() {
 				return;
 			}
 			if (document.querySelector(".editor")) return;
-			if (e.ctrlKey && e.key === "k") {
+			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
 				e.preventDefault();
-				P("Servidores");
-				requestAnimationFrame(() => search.current?.focus());
+				SetPaletteOpen((open) => !open);
+				return;
 			}
 			if (e.ctrlKey && e.key === "n") {
 				e.preventDefault();
@@ -346,9 +349,10 @@ function App() {
 		save({ hosts: [...hosts.filter((x) => x.id !== h.id), h] });
 	function connect(h: Host, workspace = "Terminal") {
 		const id = crypto.randomUUID();
-		T((old) => [...old, { id, h }]);
+		const kind = workspace === "SFTP" ? "SFTP" : "Terminal";
+		T((old) => [...old, { id, h, kind }]);
 		A(id);
-		go(workspace);
+		go(kind);
 	}
 	function close(t: Tab) {
 		if (!t.closed && ready.includes(t.id)) run(send(t.id));
@@ -1385,36 +1389,64 @@ function App() {
 								<div hidden={settingsTab !== "Copias e importación"}>
 									<Backups d={d} refresh={() => run(refresh())} />
 								</div>
-								<div className="panel" hidden={settingsTab !== "Huellas SSH"}>
-									<h2>Huellas verificadas</h2>
+								<div className="panel stack" hidden={settingsTab !== "Huellas SSH"}>
+									<div className="row">
+										<h2 className="grow">Huellas verificadas ({known.length})</h2>
+										{known.length > 0 && (
+											<input
+												placeholder="Filtrar servidor o huella…"
+												aria-label="Filtrar huellas SSH"
+												value={knownQuery}
+												onChange={(e) => SetKnownQuery(e.target.value)}
+											/>
+										)}
+									</div>
 									{!known.length && (
 										<p>
 											Las huellas aparecerán cuando confirmes la identidad de un
 											servidor.
 										</p>
 									)}
-									{known.map(([endpoint, fp]) => (
-										<div className="item" key={endpoint}>
-											{endpoint}
-											<small className="grow">{fp}</small>
-											<button
-												type="button"
-												onClick={async () => {
-													if (
-														await decide(
-															"Olvidar huella SSH",
-															"Comprueba la nueva huella con el administrador antes de aceptarla.",
-															"Olvidar",
-															"danger",
+									{known
+										.filter(
+											([endpoint, fp]) =>
+												!knownQuery.trim() ||
+												match(knownQuery, endpoint, fp),
+										)
+										.map(([endpoint, fp]) => (
+											<div className="item row" key={endpoint}>
+												<span className="grow">
+													<strong>{endpoint}</strong>
+													<br />
+													<small>{fp}</small>
+												</span>
+												<button
+													type="button"
+													onClick={() => {
+														run(navigator.clipboard.writeText(fp));
+														Info("Huella SSH copiada");
+													}}
+												>
+													<Copy size={14} /> Copiar
+												</button>
+												<button
+													type="button"
+													onClick={async () => {
+														if (
+															await decide(
+																"Olvidar huella SSH",
+																"Comprueba la nueva huella con el administrador antes de aceptarla.",
+																"Olvidar",
+																"danger",
+															)
 														)
-													)
-														run(invoke("forget", { endpoint }).then(refresh));
-												}}
-											>
-												Olvidar
-											</button>
-										</div>
-									))}
+															run(invoke("forget", { endpoint }).then(refresh));
+													}}
+												>
+													Olvidar
+												</button>
+											</div>
+										))}
 								</div>
 								<div className="panel stack" hidden={settingsTab !== "Acuerdos legales"}>
 									<h2>Licencia de AstroSSH</h2>
@@ -1726,6 +1758,19 @@ function App() {
 				</Modal>
 			)}
 			{publicKey && <PublicKey value={publicKey} close={() => View("")} />}
+			<CommandPalette
+				open={paletteOpen}
+				close={() => SetPaletteOpen(false)}
+				data={d}
+				sections={sections}
+				connect={(h) => connect(h)}
+				go={go}
+				newHost={() => run(edit(fresh()))}
+				openBackups={() => {
+					SettingsTab("Copias e importación");
+					go("Ajustes");
+				}}
+			/>
 			{snippet && (
 				<Modal title="Snippet" close={() => U(undefined)}>
 					<form
