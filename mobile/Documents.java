@@ -67,11 +67,17 @@ final class Documents {
             }
         }
     }
-    private String name(Uri uri)throws IOException{
+    private String name(Uri uri){
         try(Cursor c=resolver.query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
-            if(c==null||!c.moveToFirst())throw new IOException();
-            return c.getString(0);
-        }
+            if(c!=null&&c.moveToFirst()){
+                String n=c.getString(0);
+                if(n!=null&&!n.trim().isEmpty()){
+                    n=n.replace('/','_').replace('\\','_');
+                    if(!n.equals(".")&&!n.equals(".."))return n;
+                }
+            }
+        }catch(Exception ignored){}
+        return "archivo";
     }
     private void readTree(Uri uri,File dir,int depth)throws Exception{
         if(depth>64||!dir.mkdir())throw new IOException();
@@ -101,7 +107,7 @@ final class Documents {
             if(uri==null)return "";
             if(!"content".equals(uri.getScheme()))throw new IOException();
             File stage=new File(root,UUID.randomUUID().toString());
-            if(!stage.mkdir())throw new IOException();
+            if(!stage.mkdirs())throw new IOException();
             try{
                 File file;
                 if(kind.equals("tree")||kind.equals("destination")){

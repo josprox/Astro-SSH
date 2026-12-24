@@ -296,6 +296,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
           - arch: arm64
@@ -431,6 +432,9 @@ jobs:
           # Copy custom AstroSSH launcher icons (override Tauri defaults)
           cp -r src-tauri/icons/android/* src-tauri/gen/android/app/src/main/res/
 
+          # Keep JNI bridge classes/methods from being stripped by R8/ProGuard
+          cat mobile/proguard-rules.pro >> src-tauri/gen/android/app/proguard-rules.pro
+
           # Wire native Android bridge (Keystore, Documents picker, back button, insets)
           PKG_DIR="src-tauri/gen/android/app/src/main/java/com/josprox/astrossh"
           mkdir -p "$PKG_DIR"
@@ -438,7 +442,31 @@ jobs:
             sed 's/package app\.ferrosh\.mobile/package com.josprox.astrossh/g' "mobile/$f" > "$PKG_DIR/$f"
           done
 
-          bun run tauri android build --ci --apk --aab --target aarch64 x86_64
+          if ! bun run tauri android build --ci --apk --aab --target aarch64 x86_64; then
+            echo "::warning::Primer intento de compilación Android falló; reintentando por posible límite temporal de Maven Central..."
+            sleep 15
+            bun run tauri android build --ci --apk --aab --target aarch64 x86_64
+          fi
+
+          # Verify R8 kept Main.service / Documents.handle / Keystore bridge inside release APK
+          python3 - << 'PY'
+          import glob, sys, zipfile
+          apks = glob.glob("src-tauri/gen/android/app/build/outputs/apk/**/*.apk", recursive=True)
+          assert apks, "No APK generated!"
+          required = [
+              b"Lcom/josprox/astrossh/Main;",
+              b"Lcom/josprox/astrossh/Documents;",
+              b"android.intent.action.OPEN_DOCUMENT",
+              b"ferrosh.identity.v1",
+          ]
+          with zipfile.ZipFile(apks[0]) as z:
+              dex = b"".join(z.read(n) for n in z.namelist() if n.endswith(".dex"))
+              missing = [r.decode() for r in required if r not in dex]
+              if missing:
+                  print("ERROR: R8 stripped required Android bridge symbols:", missing, file=sys.stderr)
+                  sys.exit(1)
+          print("Verified Android JNI bridge symbols preserved in", apks[0])
+          PY
 
           find src-tauri/gen/android/app/build/outputs/apk -type f -name "*.apk" | while read -r apk; do
             base="$(basename "$apk" .apk)"
@@ -493,8 +521,12 @@ jobs:
   # =========================================================================
   build-ios:
     name: 🍏 2d. iOS (.ipa)
-    needs: preflight
-    if: ${{ inputs.build_ios }}
+    needs: [preflight, build-macos]
+    if: >-
+      always() &&
+      inputs.build_ios &&
+      needs.preflight.result == 'success' &&
+      (needs.build-macos.result == 'success' || needs.build-macos.result == 'skipped')
     runs-on: macos-latest
     timeout-minutes: 60
     steps:

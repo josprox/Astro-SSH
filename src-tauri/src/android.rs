@@ -20,14 +20,21 @@ pub(crate) fn platform_call(method: &str, args: Value) -> anyhow::Result<String>
     let mut env = system.vm.attach_current_thread()?;
     env.with_local_frame(8, |env| -> anyhow::Result<String> {
         let payload = env.new_string(json!([method, args]).to_string())?;
-        let value = env
-            .call_static_method(
-                &system.bridge,
-                "service",
-                "(Ljava/lang/String;)Ljava/lang/String;",
-                &[JValue::Object(&payload)],
-            )?
-            .l()?;
+        let value = match env.call_static_method(
+            &system.bridge,
+            "service",
+            "(Ljava/lang/String;)Ljava/lang/String;",
+            &[JValue::Object(&payload)],
+        ) {
+            Ok(v) => v.l()?,
+            Err(e) => {
+                if env.exception_check().unwrap_or(false) {
+                    let _ = env.exception_describe();
+                    let _ = env.exception_clear();
+                }
+                return Err(e.into());
+            }
+        };
         anyhow::ensure!(!value.is_null(), "Android no pudo completar la operación");
         let result: String = env.get_string(&JString::from(value))?.into();
         Ok(result)

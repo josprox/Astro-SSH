@@ -3,9 +3,31 @@ import { inform } from "./Dialogs";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useState, useEffect, type ReactNode } from "react";
 import { ServerMark } from "./Desktop";
-import { X, Plus, FileKey2 } from "lucide-react";
+import {
+	X,
+	Plus,
+	FileKey2,
+	DatabaseBackup,
+	Download,
+	Upload,
+	Lock,
+	FileJson,
+	FileArchive,
+	ShieldCheck,
+	Eye,
+	EyeOff,
+	Server,
+	FolderOpen,
+	KeyRound,
+	Terminal,
+	AlertTriangle,
+	Info,
+	Layers,
+	CheckCircle2,
+} from "lucide-react";
 import { invoke } from "./runtime";
 import { run, type Host, type Identity, type Data } from "./model";
+import "./backups.css";
 export function Modal({
 	title,
 	close,
@@ -222,12 +244,25 @@ export function HostForm({
 export function Backups({ d, refresh }: { d: Data; refresh: () => void }) {
 	const [format, F] = useState("json"),
 		[password, P] = useState(""),
+		[showPass, SP] = useState(false),
 		[keys, K] = useState(false),
 		[selected, S] = useState(d.hosts.map((h) => h.id)),
 		[view, V] = useState<{ data: Data; count: number }>(),
 		[extras, E] = useState(true),
 		[settings, T] = useState(false),
 		[busy, B] = useState(false);
+
+	useEffect(() => {
+		if (!view) {
+			S((prev) => {
+				const valid = prev.filter((id) => d.hosts.some((h) => h.id === id));
+				return valid.length || !d.hosts.length
+					? valid
+					: d.hosts.map((h) => h.id);
+			});
+		}
+	}, [d.hosts, view]);
+
 	async function operate(op: string) {
 		B(true);
 		try {
@@ -239,6 +274,7 @@ export function Backups({ d, refresh }: { d: Data; refresh: () => void }) {
 				V(v);
 				E(op !== "openssh");
 				T(false);
+				P("");
 				if (op === "openssh")
 					await inform(
 						"Importar desde OpenSSH",
@@ -249,6 +285,7 @@ export function Backups({ d, refresh }: { d: Data; refresh: () => void }) {
 				S(v.data.hosts.filter((h) => !duplicate(h)).map((h) => h.id));
 			} else if (op === "export") {
 				await invoke(op, { format, password, keys, hosts: selected });
+				P("");
 				await inform(
 					"Copia guardada",
 					"La exportación se completó correctamente.",
@@ -260,12 +297,12 @@ export function Backups({ d, refresh }: { d: Data; refresh: () => void }) {
 					settings,
 				});
 				V(undefined);
+				P("");
 				S(d.hosts.map((h) => h.id));
 				refresh();
 			}
 		} finally {
 			B(false);
-			P("");
 		}
 	}
 	const duplicate = (h: Host) =>
@@ -275,125 +312,387 @@ export function Backups({ d, refresh }: { d: Data; refresh: () => void }) {
 				(x.address === h.address && x.port === h.port && x.user === h.user),
 		);
 	const data = view?.data ?? d;
+	const selectedCount = data.hosts.filter((h) => selected.includes(h.id)).length;
+	const dupCount = view ? data.hosts.filter(duplicate).length : 0;
+	const passLen = Array.from(password).length;
+	const passReady = passLen >= 12;
+
 	return (
-		<div className="panel stack backupactions">
-			<h2>{view ? "Revisar importación" : "Copias y restauración"}</h2>
-			{!view ? (
-				<>
-					<div className="row">
-						<select value={format} onChange={(e) => F(e.target.value)}>
-							<option value="json">JSON</option>
-							<option value="zip">ZIP</option>
-							<option value="fsh">Cifrada · FSH</option>
-						</select>
-						<input
-							className="grow"
-							type="password"
-							autoComplete="off"
-							placeholder="Contraseña para importar o exportar FSH"
-							value={password}
-							onChange={(e) => P(e.target.value)}
-						/>
-						<button
-							type="button"
-							disabled={busy}
-							onClick={() => run(operate("preview"))}
-						>
-							Abrir copia
-						</button>
-						<button
-							type="button"
-							disabled={busy}
-							onClick={() => run(operate("openssh"))}
-						>
-							OpenSSH
-						</button>
+		<div className="backupsView backupactions">
+			<div className="backupsHero">
+				<div className="backupsHeroMain">
+					<div className="backupsHeroIcon">
+						{view ? <ShieldCheck size={22} /> : <DatabaseBackup size={22} />}
 					</div>
-					{format === "fsh" ? (
-						<label>
+					<div className="backupsHeroText">
+						<h2>{view ? "Revisar importación" : "Copias y restauración"}</h2>
+						<p>
+							{view
+								? "Verifica qué servidores, extras y preferencias deseas agregar antes de confirmar."
+								: "Respalda tus servidores y configuraciones o importa una copia desde otro dispositivo."}
+						</p>
+					</div>
+				</div>
+				<div className="backupsStats">
+					<span className="backupsStatPill">
+						<Server size={13} />
+						{data.hosts.length}{" "}
+						{data.hosts.length === 1 ? "servidor" : "servidores"}
+					</span>
+					<span className="backupsStatPill">
+						<KeyRound size={13} />
+						{data.identities.length}{" "}
+						{data.identities.length === 1 ? "identidad" : "identidades"}
+					</span>
+					<span className="backupsStatPill">
+						<Layers size={13} />
+						{data.groups.length}{" "}
+						{data.groups.length === 1 ? "grupo" : "grupos"}
+					</span>
+					{view ? (
+						<span className="backupsStatPill accent">
+							<Lock size={13} />
+							{view.count} {view.count === 1 ? "secreto" : "secretos"}
+						</span>
+					) : (
+						<span className="backupsStatPill">
+							<Terminal size={13} />
+							{data.snippets.length}{" "}
+							{data.snippets.length === 1 ? "snippet" : "snippets"}
+						</span>
+					)}
+				</div>
+			</div>
+
+			{!view ? (
+				<div className="backupsGrid">
+					<section className="backupsCard">
+						<div className="backupsCardHead">
+							<div className="backupsCardIcon">
+								<Upload size={17} />
+							</div>
+							<div>
+								<h3>Importar configuración</h3>
+								<span>Trae servidores desde otro equipo o celular</span>
+							</div>
+						</div>
+						<div className="backupsField">
+							<div className="backupsFieldLabel">
+								<span>Contraseña de copia cifrada (.FSH)</span>
+								{passLen > 0 && (
+									<span
+										className={`backupsPassHint ${passReady ? "ok" : "warn"}`}
+									>
+										{passLen} caracteres
+									</span>
+								)}
+							</div>
+							<div className="backupsPassWrap">
+								<input
+									type={showPass ? "text" : "password"}
+									autoComplete="off"
+									placeholder="Contraseña para importar o exportar FSH"
+									value={password}
+									onChange={(e) => P(e.target.value)}
+								/>
+								<button
+									type="button"
+									className="backupsEyeBtn"
+									aria-label={
+										showPass ? "Ocultar contraseña" : "Mostrar contraseña"
+									}
+									onClick={() => SP((v) => !v)}
+								>
+									{showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+								</button>
+							</div>
+						</div>
+						<div className="backupsBtnRow">
+							<button
+								type="button"
+								className="primary"
+								disabled={busy}
+								onClick={() => run(operate("preview"))}
+							>
+								<FolderOpen size={15} />
+								Abrir copia
+							</button>
+							<button
+								type="button"
+								disabled={busy}
+								onClick={() => run(operate("openssh"))}
+							>
+								<Terminal size={15} />
+								OpenSSH
+							</button>
+						</div>
+						<div className="backupsNote">
+							<Info size={15} />
+							<span>
+								Acepta archivos <strong>.json</strong>, <strong>.zip</strong>,
+								copias cifradas <strong>.fsh</strong> o archivos{" "}
+								<strong>config</strong> de OpenSSH.
+							</span>
+						</div>
+					</section>
+
+					<section className="backupsCard">
+						<div className="backupsCardHead">
+							<div className="backupsCardIcon">
+								<Download size={17} />
+							</div>
+							<div>
+								<h3>Exportar copia</h3>
+								<span>Elige el formato y qué datos incluir</span>
+							</div>
+						</div>
+						<div className="backupsFormatGrid" role="radiogroup" aria-label="Formato de copia">
+							{(
+								[
+									{
+										id: "json",
+										label: "JSON",
+										sub: "Texto plano",
+										Icon: FileJson,
+									},
+									{
+										id: "zip",
+										label: "ZIP",
+										sub: "Comprimido",
+										Icon: FileArchive,
+									},
+									{
+										id: "fsh",
+										label: "FSH",
+										sub: "Cifrada AES",
+										Icon: Lock,
+									},
+								] as const
+							).map(({ id, label, sub, Icon }) => (
+								<button
+									key={id}
+									type="button"
+									role="radio"
+									aria-checked={format === id}
+									className={`backupsFormatBtn${format === id ? " active" : ""}`}
+									onClick={() => F(id)}
+								>
+									<span className="backupsFormatTitle">
+										<Icon size={14} />
+										{label}
+									</span>
+									<span className="backupsFormatSub">{sub}</span>
+								</button>
+							))}
+						</div>
+						{format === "fsh" ? (
+							<>
+								<div className="backupsNote">
+									<ShieldCheck size={15} />
+									<span>
+										Cifrada con Argon2id + AES-256-GCM.{" "}
+										<strong
+											style={{
+												color: passReady ? "var(--online)" : "var(--amber)",
+											}}
+										>
+											{passReady
+												? "Contraseña válida (12+ caracteres)."
+												: "Requiere mínimo 12 caracteres."}
+										</strong>
+									</span>
+								</div>
+								<label className="backupsToggleCard">
+									<input
+										type="checkbox"
+										checked={keys}
+										onChange={(e) => K(e.target.checked)}
+									/>
+									<span className="backupsToggleText">
+										<strong>Incluir también las claves privadas</strong>
+										<small>
+											Guarda tus llaves SSH cifradas dentro del archivo .fsh
+											para migrarlas sin volver a copiarlas.
+										</small>
+									</span>
+								</label>
+							</>
+						) : (
+							<div className="backupsNote warn">
+								<AlertTriangle size={15} />
+								<span>
+									JSON y ZIP omiten el llavero. Revisa los comandos y las notas
+									antes de compartir.
+								</span>
+							</div>
+						)}
+						<small style={{ color: "var(--soft)", fontSize: "11.5px" }}>
+							Incluye grupos, preferencias, snippets y todas las identidades.
+							FSH incluye sus contraseñas.
+						</small>
+					</section>
+				</div>
+			) : (
+				<section className="backupsCard">
+					<div className="backupsNote">
+						<CheckCircle2 size={15} />
+						<span>
+							<strong>{view.count} secretos</strong> encontrados · Se crearán
+							copias independientes sin sobrescribir tus registros actuales.
+							Vuelve a introducir los secretos ausentes antes de conectar.
+						</span>
+					</div>
+					<div className="backupsGrid">
+						<label className="backupsToggleCard">
 							<input
 								type="checkbox"
-								checked={keys}
-								onChange={(e) => K(e.target.checked)}
-							/>{" "}
-							Incluir también las claves privadas
+								checked={extras}
+								onChange={(e) => E(e.target.checked)}
+							/>
+							<span className="backupsToggleText">
+								<strong>Incluir datos complementarios</strong>
+								<small>
+									{data.groups.length} grupos, {data.identities.length}{" "}
+									identidades y {data.snippets.length} snippets además de las
+									referencias necesarias.
+								</small>
+							</span>
 						</label>
-					) : (
-						<p>
-							JSON y ZIP omiten el llavero. Revisa los comandos y las notas
-							antes de compartir.
-						</p>
-					)}
-					<small>
-						Incluye grupos, preferencias, snippets y todas las identidades. FSH
-						incluye sus contraseñas.
-					</small>
-				</>
-			) : (
-				<>
-					<p>
-						{view.count} secretos · Se crearán copias independientes. Vuelve a
-						introducir los secretos ausentes antes de conectar.
-					</p>
-					<label>
-						<input
-							type="checkbox"
-							checked={extras}
-							onChange={(e) => E(e.target.checked)}
-						/>{" "}
-						Incluir {data.groups.length} grupos, {data.identities.length}{" "}
-						identidades y {data.snippets.length} snippets además de las
-						referencias necesarias
-					</label>
-					<label>
-						<input
-							type="checkbox"
-							checked={settings}
-							onChange={(e) => T(e.target.checked)}
-						/>{" "}
-						Reemplazar preferencias
-					</label>
-				</>
+						<label className="backupsToggleCard warn">
+							<input
+								type="checkbox"
+								checked={settings}
+								onChange={(e) => T(e.target.checked)}
+							/>
+							<span className="backupsToggleText">
+								<strong>Reemplazar preferencias</strong>
+								<small>
+									Sustituye la configuración general actual por la de la copia.
+								</small>
+							</span>
+						</label>
+					</div>
+				</section>
 			)}
-			{data.hosts.map((h) => (
-				<label key={h.id}>
-					<input
-						type="checkbox"
-						checked={selected.includes(h.id)}
-						onChange={(e) =>
-							S(
-								e.target.checked
-									? [...selected, h.id]
-									: selected.filter((x) => x !== h.id),
-							)
-						}
-					/>{" "}
-					{h.name} · {h.user}@{h.address}:{h.port}{" "}
-					{view && duplicate(h) && " · duplicado"}
-				</label>
-			))}
-			<div className="row">
-				{view && (
+
+			<section className="backupsCard">
+				<div className="backupsServersHead">
+					<h3>
+						{view ? "Servidores en la copia" : "Servidores a exportar"}{" "}
+						<span style={{ color: "var(--soft)", fontWeight: 500 }}>
+							({selectedCount} de {data.hosts.length})
+						</span>
+						{dupCount > 0 && (
+							<span className="backupsBadgeDup" style={{ marginLeft: 8 }}>
+								{dupCount} {dupCount === 1 ? "ya existente" : "ya existentes"}
+							</span>
+						)}
+					</h3>
+					{data.hosts.length > 0 && (
+						<div className="backupsQuickActions">
+							<button
+								type="button"
+								onClick={() => S(data.hosts.map((h) => h.id))}
+							>
+								Todos
+							</button>
+							<button type="button" onClick={() => S([])}>
+								Ninguno
+							</button>
+						</div>
+					)}
+				</div>
+				{data.hosts.length === 0 ? (
+					<div className="backupsEmpty">
+						No hay servidores disponibles en esta lista.
+					</div>
+				) : (
+					<div className="backupsServerList">
+						{data.hosts.map((h) => {
+							const isChecked = selected.includes(h.id);
+							const isDup = Boolean(view && duplicate(h));
+							return (
+								<label
+									key={h.id}
+									className={`backupsServerRow${isChecked ? " checked" : ""}`}
+								>
+									<input
+										type="checkbox"
+										checked={isChecked}
+										onChange={(e) =>
+											S(
+												e.target.checked
+													? [...selected, h.id]
+													: selected.filter((x) => x !== h.id),
+											)
+										}
+									/>
+									<div className="backupsServerMeta">
+										<div className="backupsServerName">
+											<span>{h.name}</span>
+											{isDup && (
+												<span className="backupsBadgeDup">duplicado</span>
+											)}
+										</div>
+										<div className="backupsServerAddr">
+											{h.user}@{h.address}:{h.port}
+										</div>
+									</div>
+								</label>
+							);
+						})}
+					</div>
+				)}
+			</section>
+
+			<div className="backupsFooter">
+				<span className="backupsFooterSummary">
+					{view ? (
+						<>
+							Se importarán <strong>{selectedCount}</strong>{" "}
+							{selectedCount === 1 ? "servidor" : "servidores"}
+							{extras ? " con grupos, identidades y snippets" : ""}
+							{settings ? " y se reemplazarán preferencias" : ""}.
+						</>
+					) : (
+						<>
+							Se exportarán <strong>{selectedCount}</strong>{" "}
+							{selectedCount === 1 ? "servidor" : "servidores"} en formato{" "}
+							<strong>{format.toUpperCase()}</strong>.
+						</>
+					)}
+				</span>
+				<div className="backupsFooterActions">
+					{view && (
+						<button
+							type="button"
+							disabled={busy}
+							onClick={() => run(operate("cancel"))}
+						>
+							Cancelar
+						</button>
+					)}
 					<button
 						type="button"
+						className="primary"
 						disabled={busy}
-						onClick={() => run(operate("cancel"))}
+						onClick={() => run(operate(view ? "restore" : "export"))}
 					>
-						Cancelar
+						{busy ? (
+							"Procesando…"
+						) : view ? (
+							<>
+								<CheckCircle2 size={15} />
+								Confirmar importación
+							</>
+						) : (
+							<>
+								<Download size={15} />
+								Exportar selección
+							</>
+						)}
 					</button>
-				)}
-				<button
-					type="button"
-					className="primary"
-					disabled={busy}
-					onClick={() => run(operate(view ? "restore" : "export"))}
-				>
-					{busy
-						? "Procesando…"
-						: view
-							? "Confirmar importación"
-							: "Exportar selección"}
-				</button>
+				</div>
 			</div>
 		</div>
 	);
