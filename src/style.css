@@ -389,7 +389,7 @@ main {
 	animation: astroFadeUp 220ms var(--ease);
 }
 .workspace,
-nav,
+nav:not(.dock),
 .console,
 .stack {
 	display: flex;
@@ -477,7 +477,7 @@ button.iconbtn {
 	height: 34px;
 	min-width: 34px;
 }
-nav button,
+nav:not(.dock) button,
 .item button:has(svg),
 .tabs button,
 .file {

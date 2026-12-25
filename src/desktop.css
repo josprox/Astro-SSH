@@ -140,7 +140,7 @@ footer,
 .no-window-controls .dragspace {
 	display: none;
 }
-nav {
+nav:not(.dock) {
 	width: 214px;
 	flex: none;
 	background: var(--nav);
@@ -182,7 +182,7 @@ nav.mini {
 	color: var(--mint);
 	box-shadow: var(--shadow-sm);
 }
-nav button {
+nav:not(.dock) button {
 	position: relative;
 	width: 100%;
 	justify-content: flex-start;
@@ -194,16 +194,16 @@ nav button {
 	font-size: 13.5px;
 	font-weight: 550;
 }
-nav button:hover:not(:disabled) {
+nav:not(.dock) button:hover:not(:disabled) {
 	background: var(--hover);
 	color: var(--text);
 	border-color: transparent;
 }
-nav button svg {
+nav:not(.dock) button svg {
 	color: var(--soft);
 	transition: color 150ms var(--ease);
 }
-nav button small {
+nav:not(.dock) button small {
 	margin-left: auto;
 	padding: 1px 7px;
 	font-size: 11.5px;
@@ -213,12 +213,12 @@ nav button small {
 	color: var(--soft);
 	font-variant-numeric: tabular-nums;
 }
-nav button.chosen {
+nav:not(.dock) button.chosen {
 	color: var(--text);
 	background: var(--card-hover);
 	border-color: var(--line-strong);
 }
-nav button.chosen::before {
+nav:not(.dock) button.chosen::before {
 	content: "";
 	width: 3px;
 	height: 18px;
@@ -227,10 +227,10 @@ nav button.chosen::before {
 	position: absolute;
 	left: -1px;
 }
-nav button.chosen svg {
+nav:not(.dock) button.chosen svg {
 	color: var(--mint);
 }
-nav button.chosen small {
+nav:not(.dock) button.chosen small {
 	background: var(--mint);
 	color: var(--mint-ink);
 }
@@ -679,7 +679,9 @@ header {
 }
 .dock {
 	display: flex;
+	flex-direction: row;
 	align-items: center;
+	width: 100%;
 	padding: 6px 8px max(6px, env(safe-area-inset-bottom));
 	gap: 4px;
 	background: var(--chrome);
@@ -688,10 +690,12 @@ header {
 }
 .dock button {
 	flex: 1;
+	min-width: 0;
 	background: none;
 	border: 0;
 	color: var(--soft);
 	flex-direction: column;
+	justify-content: center;
 	gap: 3px;
 	font-size: 11px;
 	font-weight: 550;
