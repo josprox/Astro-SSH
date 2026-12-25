@@ -11,18 +11,42 @@ jobs:
     name: Frontend (Lint, Test, Build)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.head_ref || github.ref_name }}
+        run: |
+          find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          git init --object-format=sha256
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          git config --local "http.https://github.com/.extraheader" "AUTHORIZATION: basic $AUTH"
+          git fetch --no-tags --depth=1 origin "refs/heads/${REF_NAME}:refs/remotes/origin/${REF_NAME}"
+          git checkout -B "${REF_NAME}" "refs/remotes/origin/${REF_NAME}"
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: bun run lint
+      - run: bunx biome lint src --diagnostic-level=error
       - run: bun run test
       - run: bun run build
 
   rust:
-    name: Rust Unit Tests
+    name: Rust Unit Tests & CLI Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.head_ref || github.ref_name }}
+        run: |
+          find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+          git init --object-format=sha256
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          git config --local "http.https://github.com/.extraheader" "AUTHORIZATION: basic $AUTH"
+          git fetch --no-tags --depth=1 origin "refs/heads/${REF_NAME}:refs/remotes/origin/${REF_NAME}"
+          git checkout -B "${REF_NAME}" "refs/remotes/origin/${REF_NAME}"
       - name: Install Linux Tauri dependencies
         run: |
           sudo apt-get update
@@ -32,3 +56,4 @@ jobs:
         with:
           workspaces: src-tauri
       - run: cargo test --manifest-path src-tauri/Cargo.toml --lib
+      - run: cargo build --manifest-path src-tauri/Cargo.toml --bin astrossh
