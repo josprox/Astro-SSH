@@ -40,7 +40,8 @@
         "type": "offlineInstaller"
       },
       "nsis": {
-        "compression": "none"
+        "compression": "none",
+        "installerHooks": "windows/hooks.nsh"
       }
     }
   }

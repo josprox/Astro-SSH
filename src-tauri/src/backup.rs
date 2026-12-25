@@ -20,11 +20,11 @@ const MAGIC: &[u8] = b"FERROSH1";
 const MAX: u64 = 16 * 1024 * 1024;
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Package {
-    version: u32,
-    data: Data,
+pub struct Package {
+    pub version: u32,
+    pub data: Data,
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
-    secrets: HashMap<String, String>,
+    pub secrets: HashMap<String, String>,
 }
 impl Drop for Package {
     fn drop(&mut self) {
@@ -45,7 +45,7 @@ fn cipher(pass: &str, salt: &[u8]) -> Result<Aes256Gcm> {
         .map_err(|_| anyhow::anyhow!("Derivación fallida"))?;
     Ok(Aes256Gcm::new((&*key).into()))
 }
-fn seal(bytes: &[u8], pass: &str) -> Result<Vec<u8>> {
+pub fn seal(bytes: &[u8], pass: &str) -> Result<Vec<u8>> {
     ensure!(pass.chars().count() >= 12, "Usa 12 caracteres como mínimo");
     let mut header = [0; 36];
     header[..8].copy_from_slice(MAGIC);
@@ -55,7 +55,7 @@ fn seal(bytes: &[u8], pass: &str) -> Result<Vec<u8>> {
         .map_err(|_| anyhow::anyhow!("Error de cifrado"))?;
     Ok([header.to_vec(), enc].concat())
 }
-fn decode(bytes: &[u8], pass: &str) -> Result<Package> {
+pub fn decode(bytes: &[u8], pass: &str) -> Result<Package> {
     let encrypted = bytes.starts_with(MAGIC);
     let plain = Zeroizing::new(if encrypted {
         ensure!(bytes.len() >= 52, "Archivo truncado");

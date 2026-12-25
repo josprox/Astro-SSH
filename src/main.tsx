@@ -1385,6 +1385,28 @@ function App() {
 											))}
 										</div>
 									</div>
+									{!mobile && (
+										<div className="panel" style={{ marginTop: 14 }}>
+											<h2>CLI (`astrossh`) y PATH</h2>
+											<p>
+												Usa AstroSSH desde tu terminal (<code>astrossh help</code>,{" "}
+												<code>astrossh keygen</code>, <code>astrossh connect</code>,{" "}
+												<code>astrossh doctor</code>).
+											</p>
+											<button
+												type="button"
+												onClick={() =>
+													run(
+														invoke<string>("cli_install_path").then((msg) => {
+															Info(msg);
+														}),
+													)
+												}
+											>
+												Instalar comando astrossh en PATH
+											</button>
+										</div>
+									)}
 								</div>
 								<div hidden={settingsTab !== "Copias e importación"}>
 									<Backups d={d} refresh={() => run(refresh())} />

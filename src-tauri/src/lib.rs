@@ -1,22 +1,48 @@
-mod backup;
-mod config;
-mod credentials;
+pub mod backup;
+pub mod cli_path;
+pub mod config;
+pub mod credentials;
 mod forward;
 mod local_fs;
 mod platform;
 mod sftp;
 mod ssh;
-mod storage;
+pub mod storage;
 mod transfers;
-mod vault;
+pub mod vault;
 type Reply<T> = Result<T, String>;
-fn err(e: impl std::fmt::Display) -> String {
+pub fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
+}
+pub fn default_data_dir() -> std::path::PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            return std::path::PathBuf::from(appdata).join("com.josprox.astrossh");
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(home) = std::env::var_os("HOME") {
+            return std::path::PathBuf::from(home)
+                .join("Library/Application Support/com.josprox.astrossh");
+        }
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        if let Some(xdg) = std::env::var_os("XDG_DATA_HOME") {
+            return std::path::PathBuf::from(xdg).join("com.josprox.astrossh");
+        }
+        if let Some(home) = std::env::var_os("HOME") {
+            return std::path::PathBuf::from(home).join(".local/share/com.josprox.astrossh");
+        }
+    }
+    std::path::PathBuf::from(".")
 }
 fn reply<T>(f: impl FnOnce() -> anyhow::Result<T>) -> Reply<T> {
     f().map_err(err)
 }
-pub(crate) fn lock<T>(
+pub fn lock<T>(
     m: &std::sync::Mutex<T>,
 ) -> anyhow::Result<std::sync::MutexGuard<'_, T>> {
     m.lock()
@@ -70,6 +96,7 @@ pub fn run() {
             transfers::transfer,
             transfers::local_transfer,
             local_fs::local_list,
+            cli_path::cli_install_path,
             backup::export,
             backup::preview,
             backup::restore,

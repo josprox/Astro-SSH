@@ -37,3 +37,10 @@ strip=true
 keyring= {version="3.6",features= ["windows-native", "apple-native", "sync-secret-service"] }
 [target.'cfg(not(any(target_os="android", target_os="ios")))'.dependencies]
 rfd="0.15"
+clap = { version = "4", features = ["derive"] }
+clap_complete = "4"
+
+[[bin]]
+name = "astrossh"
+path = "src/bin/astrossh.rs"
+required-features = []

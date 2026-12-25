@@ -49,7 +49,67 @@ bun run build                 # Compila TypeScript y Vite
 bun run test                  # Ejecuta la suite de pruebas (Vitest)
 bun run version:sync 0.4.0    # Actualiza la versión en todo el proyecto
 bun run tauri icon logo.svg   # Regenera los íconos para todas las plataformas
+cargo build --manifest-path src-tauri/Cargo.toml --bin astrossh  # Compila el CLI
 ```
+
+## CLI (`astrossh`)
+
+AstroSSH incluye un binario nativo de línea de comandos (`astrossh`) que comparte el mismo inventario, bóveda cifrada y `known_hosts` que la aplicación de escritorio.
+
+```bash
+astrossh help                 # Muestra todos los comandos disponibles
+astrossh help keygen          # Ayuda detallada de un comando específico
+astrossh doctor               # Verifica instalación, PATH, base de datos y SSH
+```
+
+### Comandos disponibles
+
+| Comando | Descripción |
+| --- | --- |
+| `astrossh help [comando]` | Muestra la ayuda general o de un comando específico. |
+| `astrossh list` (`ls`) `[--json] [-f texto]` | Lista los servidores guardados en AstroSSH. |
+| `astrossh connect <host\|user@ip>` | Abre una sesión SSH interactiva en la terminal. |
+| `astrossh exec <host> "<comando>"` | Ejecuta un comando remoto y devuelve su código de salida. |
+| `astrossh keygen -t ed25519\|rsa -f <ruta>` | Genera par de claves privada + `.pub` y muestra su huella SHA-256. |
+| `astrossh key-convert <archivo> --to openssh\|pem` | Convierte claves privadas (PPK 2/3, OpenSSH, PEM). |
+| `astrossh key-import <archivo> --name <alias>` | Importa una clave privada a la bóveda de AstroSSH. |
+| `astrossh key-export <id\|alias>` | Imprime la clave pública OpenSSH de una identidad. |
+| `astrossh cp <origen> <destino>` | Copia archivos/carpetas usando alias de AstroSSH (`scp`). |
+| `astrossh sftp <host>` | Abre una sesión SFTP interactiva usando un alias guardado. |
+| `astrossh tunnel <host> -L\|-R\|-D <regla>` | Abre túneles locales, remotos o SOCKS5. |
+| `astrossh pair -o pair.fsh -p <clave>` | Genera un paquete cifrado `.fsh` para emparejar PC ↔ móvil. |
+| `astrossh backup export\|import <archivo>` | Exporta o importa respaldos `.fsh`, `.json` o `.zip`. |
+| `astrossh export-ssh-config [-o ~/.ssh/config]` | Exporta tus hosts a formato OpenSSH (VS Code Remote-SSH, Cursor). |
+| `astrossh agent` | Muestra el estado del agente SSH activo del sistema. |
+| `astrossh completions <powershell\|bash\|zsh\|fish>` | Genera autocompletado de comandos para tu shell. |
+| `astrossh install-path` | Registra la carpeta de `astrossh` en el `PATH` del usuario. |
+| `astrossh doctor` | Diagnóstico de binario, `PATH`, BD, identidades, huellas y `ssh`/`scp`. |
+
+### Ejemplos rápidos
+
+```bash
+# Generar un par de claves Ed25519
+astrossh keygen -t ed25519 -f ~/.ssh/id_astrossh -C "joss@astrossh"
+
+# Listar servidores en JSON
+astrossh list --json
+
+# Conectar por alias guardado y copiar un archivo
+astrossh connect CoolPrimary
+astrossh cp ./dist.zip CoolPrimary:/opt/app/
+
+# Exportar respaldo cifrado con claves privadas
+astrossh backup export respaldo.fsh --password "clave-segura-123" --include-keys
+
+# Exportar configuración OpenSSH
+astrossh export-ssh-config -o ~/.ssh/config
+```
+
+### Agregar `astrossh` al `PATH`
+
+- **Windows:** el instalador NSIS registra automáticamente `$INSTDIR` en el `PATH` del usuario. Para la versión portable, ejecuta `astrossh.exe install-path` o usa **`Ajustes → General → Instalar comando astrossh en PATH`**.
+- **macOS:** ejecuta `astrossh install-path` o pulsa **`Instalar comando astrossh en PATH`** en Ajustes (crea enlace en `/opt/homebrew/bin` o `/usr/local/bin`).
+- **Linux:** `.deb`/`.rpm` instalan en `/usr/bin/astrossh`; en `.AppImage`/portable usa `astrossh install-path` (enlace en `~/.local/bin/astrossh`).
 
 ## Licencia
 

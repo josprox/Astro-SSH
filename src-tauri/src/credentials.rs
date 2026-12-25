@@ -20,7 +20,7 @@ pub fn entry(id: &str) -> Result<keyring::Entry> {
 #[derive(Default)]
 pub struct Selection(Mutex<Option<(String, Zeroizing<String>)>>);
 
-pub(crate) fn inspect(pem: &str) -> Result<(&'static str, bool)> {
+pub fn inspect(pem: &str) -> Result<(&'static str, bool)> {
     let first = pem
         .lines()
         .map(str::trim)
