@@ -2,6 +2,7 @@
 name="ferrosh"
 version="0.3.3"
 edition="2021"
+default-run="ferrosh"
 [build-dependencies]
 tauri-build= { version = "2", features = [] }
 [dependencies]
