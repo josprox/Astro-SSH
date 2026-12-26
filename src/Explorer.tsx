@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import {
 	ArrowUp,
 	ArrowLeft,
+	ArrowLeftRight,
 	ArrowRight,
 	Upload,
 	Download,
@@ -125,6 +126,7 @@ export function Explorer({
 		}),
 		[dropRemote, setDropRemote] = useState(false),
 		[dropFolder, setDropFolder] = useState<string | null>(null),
+		[showJobs, setShowJobs] = useState(false),
 		[q, Q] = useState(""),
 		[hostQuery, setHostQuery] = useState(""),
 		[editingPath, setEditingPath] = useState(false),
@@ -557,6 +559,23 @@ export function Explorer({
 						onChange={(e) => setHostQuery(e.target.value)}
 					/>
 				</div>
+				<button
+					type="button"
+					className={
+						"sftpJobsTrigger" +
+						(jobs.some((j) => j.status === "En curso" || j.status === "Pendiente")
+							? " active"
+							: "")
+					}
+					onClick={() => setShowJobs(true)}
+					title="Ver historial de transferencias"
+				>
+					<ArrowLeftRight size={14} />
+					<span>Transferencias</span>
+					{jobs.length > 0 && (
+						<span className="sftpJobsBadge">{jobs.length}</span>
+					)}
+				</button>
 			</section>
 
 			<div className={showLocal ? "sftpSplit dual" : "sftpSplit single"}>
@@ -1095,68 +1114,127 @@ export function Explorer({
 				</section>
 			</div>
 
-			{/* Transfer Queue */}
-			<div className="sftpJobs">
-				<div className="sftpJobsHead">
-					<h2>Transferencias</h2>
-					<small>
-						{jobs.length
-							? jobs.length + " en esta sesión"
-							: "Sin transferencias en esta ventana"}
-					</small>
-				</div>
-				{jobs
-					.slice()
-					.reverse()
-					.map((j) => {
-						const speed = (j.done * 1000) / Math.max(Date.now() - j.start, 1);
-						return (
-							<div className="sftpJobCard" key={j.job}>
-								<div className="grow truncate">
-									<b style={{ fontSize: 13 }}>
-										{j.up ? j.local + " → " + j.path : j.path + " → " + j.local}
-									</b>
-									<br />
-									<small>
-										{j.status} · {bytes(j.done)} / {bytes(j.size)}{" "}
-										{j.status === "En curso" &&
-											speed > 0 &&
-											" · " +
-												bytes(speed) +
-												"/s · " +
-												Math.ceil((j.size - j.done) / speed) +
-												" s"}
-									</small>
-								</div>
-								<progress value={j.done} max={j.size || 1} />
-								{j.status === "En curso" ? (
-									<button
-										type="button"
-										onClick={() => run(invoke("cancel", { job: j.job }))}
-									>
-										Cancelar
-									</button>
-								) : j.status === "Pendiente" ? (
-									<button
-										type="button"
-										onClick={() => patch(j.job, { status: "Cancelada" })}
-									>
-										Cancelar
-									</button>
-								) : (
-									j.status !== "Completada" && (
-										<button
-											type="button"
-											onClick={() => enqueue(j.up, j.dir, j.source, j.id)}
-										>
-											Reintentar
-										</button>
-									)
-								)}
+			{showJobs && (
+				<div
+					className="sftpModalBackdrop"
+					role="dialog"
+					aria-modal="true"
+					aria-label="Historial de transferencias"
+					onClick={(e) => {
+						if (e.target === e.currentTarget) setShowJobs(false);
+					}}
+					onKeyDown={(e) => {
+						if (e.key === "Escape") setShowJobs(false);
+					}}
+				>
+					<div className="sftpModalCard">
+						<div className="sftpModalHead">
+							<div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+								<ArrowLeftRight size={16} color="var(--mint)" />
+								<h2>Transferencias</h2>
+								<small>
+									{jobs.length
+										? `${jobs.length} en esta sesión`
+										: "Sin actividad"}
+								</small>
 							</div>
-						);
-					})}
-			</div>
+							<div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+								{jobs.some(
+									(j) => j.status !== "En curso" && j.status !== "Pendiente",
+								) && (
+									<button
+										type="button"
+										onClick={() =>
+											J((old) =>
+												old.filter(
+													(j) =>
+														j.status === "En curso" || j.status === "Pendiente",
+												),
+											)
+										}
+									>
+										Limpiar finalizadas
+									</button>
+								)}
+								<button
+									type="button"
+									aria-label="Cerrar transferencias"
+									onClick={() => setShowJobs(false)}
+								>
+									<X size={16} />
+								</button>
+							</div>
+						</div>
+						<div className="sftpModalBody">
+							{!jobs.length ? (
+								<div className="sftpEmpty" style={{ minHeight: 160 }}>
+									<ArrowLeftRight size={28} />
+									<span>No hay transferencias registradas en esta sesión.</span>
+								</div>
+							) : (
+								jobs
+									.slice()
+									.reverse()
+									.map((j) => {
+										const speed =
+											(j.done * 1000) / Math.max(Date.now() - j.start, 1);
+										return (
+											<div className="sftpJobCard" key={j.job}>
+												<div className="grow truncate">
+													<b style={{ fontSize: 13 }}>
+														{j.up
+															? j.local + " → " + j.path
+															: j.path + " → " + j.local}
+													</b>
+													<br />
+													<small>
+														{j.status} · {bytes(j.done)} / {bytes(j.size)}{" "}
+														{j.status === "En curso" &&
+															speed > 0 &&
+															" · " +
+																bytes(speed) +
+																"/s · " +
+																Math.ceil((j.size - j.done) / speed) +
+																" s"}
+													</small>
+												</div>
+												<progress value={j.done} max={j.size || 1} />
+												{j.status === "En curso" ? (
+													<button
+														type="button"
+														onClick={() =>
+															run(invoke("cancel", { job: j.job }))
+														}
+													>
+														Cancelar
+													</button>
+												) : j.status === "Pendiente" ? (
+													<button
+														type="button"
+														onClick={() => patch(j.job, { status: "Cancelada" })}
+													>
+														Cancelar
+													</button>
+												) : (
+													j.status !== "Completada" && (
+														<button
+															type="button"
+															onClick={() =>
+																enqueue(j.up, j.dir, j.source, j.id)
+															}
+														>
+															Reintentar
+														</button>
+													)
+												)}
+											</div>
+										);
+									})
+							)}
+						</div>
+					</div>
+				</div>
+			)}
 		</div>
 	);
 }

@@ -492,6 +492,40 @@ export function Backups({ d, refresh }: { d: Data; refresh: () => void }) {
 						</div>
 						{format === "fsh" ? (
 							<>
+								<div className="backupsField">
+									<div className="backupsFieldHead">
+										<label htmlFor="backups-export-pass">
+											Contraseña de exportación (.FSH)
+										</label>
+										<small
+											style={{
+												color: passReady ? "var(--online)" : "var(--amber)",
+											}}
+										>
+											{password.length} / 12 caracteres
+										</small>
+									</div>
+									<div className="backupsPassWrap">
+										<input
+											id="backups-export-pass"
+											type={showPass ? "text" : "password"}
+											autoComplete="new-password"
+											placeholder="Mínimo 12 caracteres para cifrar"
+											value={password}
+											onChange={(e) => P(e.target.value)}
+										/>
+										<button
+											type="button"
+											className="backupsEyeBtn"
+											aria-label={
+												showPass ? "Ocultar contraseña" : "Mostrar contraseña"
+											}
+											onClick={() => SP((v) => !v)}
+										>
+											{showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+										</button>
+									</div>
+								</div>
 								<div className="backupsNote">
 									<ShieldCheck size={15} />
 									<span>
