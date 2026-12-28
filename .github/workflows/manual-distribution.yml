@@ -1,7 +1,9 @@
-# Manual distribution, verification, and release packaging workflow for AstroSSH
+# Stable vX.Y.Z tags publish automatically. Manual runs can also build drafts and previews.
 name: Build manual distribution
 
 on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
     inputs:
       store_signing:
@@ -18,7 +20,7 @@ on:
         default: true
         type: boolean
       release_type:
-        description: "Tipo de release (draft, prerelease, published)"
+        description: "Tipo de release (verify comprueba permisos con un borrador temporal)"
         required: true
         default: draft
         type: choice
@@ -26,6 +28,7 @@ on:
           - draft
           - prerelease
           - published
+          - verify
       release_tag:
         description: "Versión/etiqueta opcional (ej. 0.4.0 o v0.4.0). Si se omite, se lee de VERSION"
         required: false
@@ -66,10 +69,10 @@ on:
         type: boolean
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: astrossh-distribution-${{ github.ref }}
+  group: astrossh-distribution-${{ inputs.release_type == 'verify' && 'verify' || inputs.release_tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -77,6 +80,9 @@ jobs:
   # STAGE 1: Pre-flight, Version Resolution & Quality Gate
   # =========================================================================
   preflight:
+    if: ${{ !github.event.deleted && inputs.release_type != 'verify' }}
+    permissions:
+      contents: write
     name: 🔎 1. Pre-flight & Version Gate
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -86,7 +92,8 @@ jobs:
       short_sha: ${{ steps.meta.outputs.short_sha }}
       commit_subject: ${{ steps.meta.outputs.commit_subject }}
     steps:
-      - name: 📥 Checkout repository (SHA-256)
+      - &checkout
+        name: 📥 Checkout repository (SHA-256)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -103,7 +110,7 @@ jobs:
         id: meta
         shell: bash
         env:
-          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          INPUT_RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
         run: |
           if [ -n "$INPUT_RELEASE_TAG" ]; then
             ver="${INPUT_RELEASE_TAG#[vV]}"
@@ -118,6 +125,10 @@ jobs:
             exit 1
           fi
           tag="v${ver}"
+          if [[ "$GITHUB_EVENT_NAME" == push && ( "$tag" != "$GITHUB_REF_NAME" || ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ) ]]; then
+            echo "::error::Etiqueta estable inválida"
+            exit 1
+          fi
           short_sha="$(git rev-parse --short=8 HEAD)"
           subject="$(git log -1 --pretty=%s)"
 
@@ -126,6 +137,17 @@ jobs:
           echo "short_sha=$short_sha" >> "$GITHUB_OUTPUT"
           echo "commit_subject=$subject" >> "$GITHUB_OUTPUT"
           echo "📌 AstroSSH $tag (version=$ver, commit=$short_sha)"
+
+      - name: Fijar la etiqueta antes de compilar
+        if: github.event_name == 'push' || (inputs.create_release && inputs.release_type != 'draft')
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          MODE: ${{ github.event_name == 'push' && 'verify' || 'reserve' }}
+        run: bash scripts/release-tag.sh "$MODE"
+
+      - name: Retirar credenciales antes de ejecutar dependencias
+        run: git config --local --unset-all http.https://github.com/.extraheader
 
       - name: 🟢 Setup Node & Bun
         uses: oven-sh/setup-bun@v2
@@ -158,6 +180,8 @@ jobs:
 
       - name: 📊 Pre-flight Summary
         shell: bash
+        env:
+          SUBJECT: ${{ steps.meta.outputs.commit_subject }}
         run: |
           {
             echo "### 🔎 Pre-flight — AstroSSH \`${{ steps.meta.outputs.tag }}\`"
@@ -166,8 +190,8 @@ jobs:
             echo "| :--- | :--- |"
             echo "| **Versión** | \`${{ steps.meta.outputs.version }}\` |"
             echo "| **Tag** | \`${{ steps.meta.outputs.tag }}\` |"
-            echo "| **Commit** | \`${{ steps.meta.outputs.short_sha }}\` — ${{ steps.meta.outputs.commit_subject }} |"
-            echo "| **Validación** | \`${{ inputs.validation_mode }}\` |"
+            echo "| **Commit** | \`${{ steps.meta.outputs.short_sha }}\` — $SUBJECT |"
+            echo "| **Validación** | \`${{ inputs.validation_mode || 'standard' }}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # =========================================================================
@@ -176,7 +200,7 @@ jobs:
   build-windows:
     name: 🪟 2a. Windows (${{ matrix.arch }})
     needs: preflight
-    if: ${{ inputs.build_windows }}
+    if: ${{ github.event_name == 'push' || inputs.build_windows }}
     runs-on: windows-latest
     timeout-minutes: 45
     strategy:
@@ -231,7 +255,7 @@ jobs:
           STORE_SIGNING: ${{ inputs.store_signing || inputs.update_store_draft }}
           WINDOWS_PFX_BASE64: ${{ (inputs.store_signing || inputs.update_store_draft) && secrets.WINDOWS_PFX_BASE64 || '' }}
           WINDOWS_PFX_PASSWORD: ${{ (inputs.store_signing || inputs.update_store_draft) && secrets.WINDOWS_PFX_PASSWORD || '' }}
-          PUBLISH_STABLE: ${{ inputs.create_release && inputs.release_type == 'published' }}
+          PUBLISH_STABLE: ${{ github.event_name == 'push' || (inputs.create_release && inputs.release_type == 'published') }}
           ASTROSSH_UPDATER_PUBLIC_KEY: ${{ vars.ASTROSSH_UPDATER_PUBLIC_KEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -251,7 +275,7 @@ jobs:
   build-macos:
     name: 🍎 2b. macOS (${{ matrix.arch }})
     needs: preflight
-    if: ${{ inputs.build_macos }}
+    if: ${{ github.event_name == 'push' || inputs.build_macos }}
     runs-on: macos-latest
     timeout-minutes: 45
     strategy:
@@ -328,7 +352,7 @@ jobs:
   build-android:
     name: 🤖 2c. Android (.apk & .aab)
     needs: preflight
-    if: ${{ inputs.build_android }}
+    if: ${{ github.event_name == 'push' || inputs.build_android }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -484,7 +508,7 @@ jobs:
     needs: [preflight, build-macos]
     if: >-
       always() &&
-      inputs.build_ios &&
+      (github.event_name == 'push' || inputs.build_ios) &&
       needs.preflight.result == 'success' &&
       (needs.build-macos.result == 'success' || needs.build-macos.result == 'skipped')
     runs-on: macos-latest
@@ -606,7 +630,7 @@ jobs:
   build-linux:
     name: 🐧 2e. Linux (Flatpak, AppImage, deb, rpm)
     needs: preflight
-    if: ${{ inputs.build_linux }}
+    if: ${{ github.event_name == 'push' || inputs.build_linux }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -698,10 +722,15 @@ jobs:
   # STAGE 3: Manifest, SHA-256 Checksums, GitHub Release & Dashboard
   # =========================================================================
   publish:
+    concurrency:
+      group: publish-${{ needs.preflight.outputs.tag }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
     name: 🚀 3. Checksums & Publish Release
     needs: [preflight, build-windows, build-linux, build-macos, build-android, build-ios]
     if: >-
-      always() &&
+      always() && !cancelled() &&
       needs.preflight.result == 'success' &&
       (needs.build-windows.result == 'success' || needs.build-windows.result == 'skipped') &&
       (needs.build-linux.result == 'success' || needs.build-linux.result == 'skipped') &&
@@ -711,6 +740,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - *checkout
       - name: 📥 Download all built artifacts
         uses: actions/download-artifact@v4
         with:
@@ -779,21 +809,16 @@ jobs:
 
       - name: 🏷️ Publish or update GitHub Release
         id: release
-        if: ${{ inputs.create_release }}
+        if: ${{ github.event_name == 'push' || inputs.create_release }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
-          RELEASE_TYPE: ${{ inputs.release_type }}
-          GITHUB_WINDOWS: ${{ inputs.build_windows && !inputs.store_signing && !inputs.update_store_draft }}
+          RELEASE_TYPE: ${{ inputs.release_type || 'published' }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          GITHUB_WINDOWS: ${{ github.event_name == 'push' || inputs.build_windows && !inputs.store_signing && !inputs.update_store_draft }}
         run: |
-          mapfile -t FILES < <(find dist-release -maxdepth 1 -type f | sort)
-          if [ "${#FILES[@]}" -eq 0 ]; then
-            echo "::error::No se encontraron artefactos en dist-release/"
-            exit 1
-          fi
-
           if [ "$GITHUB_WINDOWS" = "true" ]; then
             WINDOWS_NOTICE="Windows · Descarga directa sin firma Authenticode. Windows puede mostrar una advertencia de editor desconocido. El actualizador de AstroSSH verifica la firma de Tauri."
           fi
@@ -811,40 +836,13 @@ jobs:
           ---
           EOF
 
-          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
-            if [ "$(gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json isDraft --jq .isDraft)" != "true" ]; then
-              echo "::error::Versión pública inmutable. Usa una etiqueta nueva."
-              exit 1
-            fi
-            gh release upload "$RELEASE_TAG" "${FILES[@]}" --repo "$GH_REPO" --clobber
-            edit_args=(release edit "$RELEASE_TAG" --repo "$GH_REPO" --target "$GITHUB_SHA")
-            if [ "$RELEASE_TYPE" = "draft" ]; then
-              edit_args+=(--draft=true --prerelease=false)
-            elif [ "$RELEASE_TYPE" = "prerelease" ]; then
-              edit_args+=(--draft=false --prerelease=true)
-            else
-              edit_args+=(--draft=false --prerelease=false)
-            fi
-            gh "${edit_args[@]}"
-          else
-            create_args=(release create "$RELEASE_TAG" --repo "$GH_REPO" --target "$GITHUB_SHA" --title "AstroSSH $RELEASE_TAG" --notes-file "$RUNNER_TEMP/release_header.md" --generate-notes)
-            if [ "$RELEASE_TYPE" = "draft" ]; then
-              create_args+=(--draft)
-            elif [ "$RELEASE_TYPE" = "prerelease" ]; then
-              create_args+=(--prerelease)
-            fi
-            create_args+=("${FILES[@]}")
-            gh "${create_args[@]}"
-          fi
-
-          rel_url="$(gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json url --jq .url)"
-          echo "release_url=$rel_url" >> "$GITHUB_OUTPUT"
+          bash scripts/publish-release.sh
 
       - name: 📊 Executive Release Dashboard
         shell: bash
         env:
           RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
-          RELEASE_TYPE: ${{ inputs.release_type }}
+          RELEASE_TYPE: ${{ inputs.release_type || 'published' }}
           RELEASE_URL: ${{ steps.release.outputs.release_url }}
         run: |
           {
@@ -902,3 +900,36 @@ jobs:
           MS_STORE_TENANT_ID: ${{ vars.MS_STORE_TENANT_ID }}
           MS_STORE_CLIENT_ID: ${{ vars.MS_STORE_CLIENT_ID }}
           MS_STORE_CLIENT_SECRET: ${{ secrets.MS_STORE_CLIENT_SECRET }}
+
+  verify-release:
+    if: inputs.release_type == 'verify'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - *checkout
+      - name: Probar etiquetas y permisos simulados
+        run: bash tests/release.sh
+      - name: Probar la creación, carga y edición de un borrador temporal
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          RELEASE_TAG: verify-astrossh-${{ github.run_id }}-${{ github.run_attempt }}
+          RELEASE_TYPE: draft
+        run: |
+          set -euo pipefail
+          mkdir dist-release
+          echo "$GITHUB_SHA" > dist-release/check.txt
+          echo "Verificación temporal de permisos de AstroSSH" > "$RUNNER_TEMP/release_header.md"
+          if gh release view "$RELEASE_TAG" -R "$GH_REPO" >/dev/null 2>&1; then exit 1; fi
+          cleanup() {
+            local id
+            id=$(gh release view "$RELEASE_TAG" -R "$GH_REPO" --json databaseId,isDraft --jq 'select(.isDraft) | .databaseId')
+            [[ "$id" =~ ^[0-9]+$ ]] && gh api --method DELETE "repos/$GH_REPO/releases/$id"
+          }
+          trap cleanup EXIT
+          bash scripts/publish-release.sh
+          gh release view "$RELEASE_TAG" -R "$GH_REPO" --json isDraft,assets --jq '[.isDraft, .assets[0].name] | @tsv' | grep -Fx $'true\tcheck.txt'

@@ -1,5 +1,20 @@
 # Publicar AstroSSH para Windows
 
+## Publicación automática en GitHub
+
+Al subir una etiqueta estable nueva como `v0.3.5`, Actions compila las cinco plataformas y publica la release. Una subida normal a `main` solo ejecuta CI. Usa una etiqueta únicamente cuando quieras publicar el commit. Antes de etiquetar, sincroniza `VERSION` y aumenta el `versionCode` de Android respecto al último APK publicado.
+
+```powershell
+git tag v0.3.5
+git push origin v0.3.5
+```
+
+También puedes usar **Build manual distribution** con `create_release=true`, una versión nueva y `release_type=published`. En ese caso el workflow crea la etiqueta antes de compilar. El token interno de Actions evita que esa etiqueta inicie una segunda ejecución. Si una compilación falla, reintenta la misma ejecución. Si cambias el código, usa una versión nueva. Para compilar sin reservar una etiqueta utiliza `create_release=false`.
+
+El flujo verifica que la etiqueta apunta al commit compilado y no mueve etiquetas existentes. Para la API de releases utiliza la rama predeterminada como referencia de metadatos. Así se evita el [error 403 relacionado con cambios en los workflows](https://docs.github.com/en/rest/releases/releases#create-a-release) si avanza la rama durante la compilación. El proceso conserva los borradores para reintentar cargas interrumpidas y rechaza cambios en versiones públicas.
+
+Para comprobar permisos sin publicar una versión selecciona `release_type=verify`. Ejecuta las pruebas locales de etiquetas y crea, carga, edita y elimina un borrador temporal. No modifica el catálogo estable ni envía paquetes a Microsoft.
+
 ## Elegir canal
 
 Para GitHub Releases deja desactivados `store_signing` y `update_store_draft`. Solo se necesitan las claves Tauri. Los MSI y EXE de este canal carecen de Authenticode. El sufijo histórico `-store.msi` se conserva por compatibilidad con Astriom y no garantiza la certificación.
