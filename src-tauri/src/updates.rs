@@ -6,6 +6,8 @@ use std::{collections::HashMap, fs, io::Read, time::Duration};
 const API: &str = "https://astriom.org/api/v2/version/com.josprox.astrossh";
 const RELEASES: &str = "https://github.com/josprox/Astro-SSH/releases";
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
+const STORE_UPDATES: &str = "ms-windows-store://downloadsandupdates";
+pub const MSIX: bool = cfg!(windows) && option_env!("VITE_ASTROSSH_MSIX").is_some();
 const TTL: Duration = Duration::from_secs(6 * 3600);
 const LIMIT: u64 = 512 * 1024;
 #[cfg(mobile)]
@@ -41,7 +43,8 @@ pub struct Status {
 }
 
 fn installer() -> Option<&'static str> {
-    if !cfg!(windows)
+    if MSIX
+        || !cfg!(windows)
         || option_env!("ASTROSSH_UPDATER_PUBLIC_KEY")
             .unwrap_or("")
             .trim()
@@ -120,7 +123,7 @@ fn parse(bytes: &[u8], os: &str, arch: &str, kind: Option<&'static str>) -> Resu
         latest: latest.to_string(),
         available,
         important: catalog.obligatoria && available,
-        url,
+        url: if MSIX { STORE_UPDATES.to_owned() } else { url },
         installer,
     })
 }
@@ -205,6 +208,14 @@ pub async fn check_updates(force: bool) -> crate::Reply<Option<Status>> {
 
 #[tauri::command]
 pub async fn open_download(version: String) -> crate::Reply<()> {
+    #[cfg(windows)]
+    if MSIX {
+        std::process::Command::new("explorer.exe")
+            .arg(STORE_UPDATES)
+            .spawn()
+            .map_err(crate::err)?;
+        return Ok(());
+    }
     let info = check_updates(true).await?.ok_or("Sin catálogo")?;
     if !info.available || info.latest != version {
         return Err("Comprueba de nuevo la versión.".into());

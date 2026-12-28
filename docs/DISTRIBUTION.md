@@ -6,7 +6,18 @@ Para GitHub Releases deja desactivados `store_signing` y `update_store_draft`. S
 
 Para el envío MSI/EXE de Partner Center activa `store_signing`. Exige un certificado de confianza. La opción de actualizar el borrador también activa esa comprobación. Para recibir la firma gratuita de Microsoft usa un envío MSIX distinto, que requiere otro empaquetado.
 
-## Preparación única en GitHub
+## Microsoft Store con firma gratuita
+
+1. La identidad de **AstroSSH Desktop** ya está configurada en `distribution/windows/AppxManifest.xml`. Usa la ficha MSIX de JOSPROX MX.
+2. Abre [Actions → Microsoft Store MSIX](https://github.com/josprox/Astro-SSH/actions/workflows/store-msix.yml), selecciona **Run workflow** sobre la rama deseada y espera a que termine el trabajo `bundle`. El workflow usa la versión de `VERSION` y compila para x64 y ARM64 en Windows.
+3. En la ficha MSIX verifica que el nombre de identidad es `JOSPROXMX.AstroSSHDesktop` y que coincide el editor configurado en el manifiesto.
+4. Descarga el artefacto **AstroSSH-Microsoft-Store**, extrae el ZIP y sube el archivo `.msixbundle` a **Paquetes**. No hay que indicar URL, arquitectura neutral ni parámetros silenciosos. Windows selecciona el paquete apropiado. [Microsoft gestiona la firma tras la certificación](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options).
+5. La versión visible en la aplicación sigue siendo `0.3.4`. Para cumplir la numeración de la Store se suma uno al componente mayor y se reserva el último en cero, de modo que se envía `1.3.4.0`. Mantén esa correspondencia en publicaciones sucesivas.
+6. En las notas de certificación explica el uso de `runFullTrust` para el cliente nativo de escritorio, las sesiones SSH/SFTP, los túneles y la CLI. El alias de ejecución `astrossh.exe` lo administra Windows. El cliente MSIX abre la biblioteca de actualizaciones de Microsoft Store. Los MSI y EXE de GitHub mantienen su propio canal.
+
+El paquete requiere Windows 10 de escritorio 2004 o posterior con WebView2 Runtime disponible. Antes de publicar, prueba en una instalación limpia con WebView2, valida la CLI y el acceso a los datos e identidades. Para instalar el paquete localmente hace falta una firma de prueba de confianza en ese equipo. No instales ambas ediciones sobre el mismo inventario sin una copia de seguridad.
+
+## Preparación única en GitHub para descargas directas
 
 En **Settings → Secrets and variables → Actions** configura los valores de la tabla. Ejecuta el workflow de distribución solo sobre código de confianza. Conserva una copia segura de las claves fuera del repositorio.
 

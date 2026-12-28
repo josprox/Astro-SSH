@@ -1389,7 +1389,7 @@ function App() {
 											))}
 										</div>
 									</div>
-									{!mobile && (
+									{!mobile && !import.meta.env.VITE_ASTROSSH_MSIX && (
 										<div className="panel" style={{ marginTop: 14 }}>
 											<h2>CLI (`astrossh`) y PATH</h2>
 											<p>

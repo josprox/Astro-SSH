@@ -37,6 +37,10 @@ fn normalize_for_compare(p: &Path) -> String {
 
 /// Registers the `astrossh` CLI directory in the user's `PATH`.
 pub fn install_in_path(explicit_dir: Option<&Path>) -> Result<String> {
+    #[cfg(windows)]
+    if crate::updates::MSIX {
+        return Ok("Microsoft Store administra el alias astrossh.exe en Configuración de Windows.".into());
+    }
     let dir = cli_dir(explicit_dir)?;
     #[cfg(target_os = "windows")]
     {

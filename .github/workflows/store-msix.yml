@@ -1,0 +1,78 @@
+name: Microsoft Store MSIX
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            target: x86_64-pc-windows-msvc
+          - arch: arm64
+            target: aarch64-pc-windows-msvc
+    steps:
+      - &checkout
+        name: Checkout SHA-256
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Compilar AstroSSH Desktop y CLI
+        shell: pwsh
+        env:
+          VITE_ASTROSSH_MSIX: "1"
+          TARGET: ${{ matrix.target }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          bun install --frozen-lockfile
+          node scripts/sync-version.mjs
+          bun run tauri build --target $env:TARGET --no-bundle --ci
+          New-Item -ItemType Directory -Force "out/${{ matrix.arch }}" | Out-Null
+          foreach ($bin in 'ferrosh.exe','astrossh.exe') {
+            Copy-Item "src-tauri/target/$env:TARGET/release/$bin" "out/${{ matrix.arch }}/"
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-${{ matrix.arch }}
+          path: out/
+          retention-days: 1
+          if-no-files-found: error
+
+  bundle:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: store-*
+          path: out
+          merge-multiple: true
+      - name: Empaquetar con Windows SDK
+        shell: pwsh
+        run: ./scripts/msix.ps1 -BinaryRoot out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AstroSSH-Microsoft-Store
+          path: entregas/msix/*.msixbundle
+          if-no-files-found: error

@@ -23,6 +23,7 @@ export function useUpdates(busy: boolean) {
 	);
 	const active = useRef(false);
 	const native = isTauri();
+	const store = import.meta.env.VITE_ASTROSSH_MSIX === "1";
 
 	const install = useCallback(
 		async (update: Status) => {
@@ -115,11 +116,13 @@ export function useUpdates(busy: boolean) {
 					);
 				}}
 			>
-				{info.installer
-					? "Descarga manual"
-					: info.url.endsWith(".apk")
-						? "Descargar APK"
-						: "Ver descargas"}
+				{store
+					? "Abrir Microsoft Store"
+					: info.installer
+						? "Descarga manual"
+						: info.url.endsWith(".apk")
+							? "Descargar APK"
+							: "Ver descargas"}
 			</button>
 		</>
 	);
@@ -162,13 +165,26 @@ export function useUpdates(busy: boolean) {
 						del próximo inicio)
 					</label>
 				)}
-				<button
-					type="button"
-					disabled={checking || installing}
-					onClick={() => void check(true)}
-				>
-					{checking ? "Consultando…" : "Buscar actualizaciones"}
-				</button>
+				{store ? (
+					<button
+						type="button"
+						onClick={() =>
+							void invoke("open_download", { version: "" }).catch(() =>
+								setMessage("Abre Biblioteca en Microsoft Store."),
+							)
+						}
+					>
+						Actualizaciones de Microsoft Store
+					</button>
+				) : (
+					<button
+						type="button"
+						disabled={checking || installing}
+						onClick={() => void check(true)}
+					>
+						{checking ? "Consultando…" : "Buscar actualizaciones"}
+					</button>
+				)}
 				{actions}
 				{message && <small role="status">{message}</small>}
 			</div>
