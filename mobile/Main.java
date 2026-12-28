@@ -41,6 +41,14 @@ final class Main {
             JSONArray call=new JSONArray(payload),args=call.getJSONArray(1);
             String op=call.getString(0);
             Main owner=active;
+            if(op.equals("updateCatalog")){
+                try { return updateCatalog(args.getString(0),args.getInt(1)); }
+                catch(IOException offline){ return null; }
+            }
+            if(op.equals("openRelease")&&owner!=null){
+                owner.owner.startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(args.getString(0))));
+                return "";
+            }
             if(op.equals("background")&&owner!=null){owner.owner.runOnUiThread(()->owner.owner.moveTaskToBack(true));return "";}
             if(op.equals("wrap")||op.equals("unwrap")||op.equals("remove"))return secret(op,args);
             if(owner!=null)return owner.documents.handle(op,args);
@@ -50,6 +58,23 @@ final class Main {
             if(owner!=null)owner.owner.runOnUiThread(()->android.widget.Toast.makeText(owner.owner,"No se pudo completar la operación ("+msg+").",android.widget.Toast.LENGTH_LONG).show());
         }
         return null;
+    }
+    private static String updateCatalog(String url,int limit)throws IOException{
+        javax.net.ssl.HttpsURLConnection conn=(javax.net.ssl.HttpsURLConnection)new java.net.URL(url).openConnection();
+        conn.setConnectTimeout(6000);
+        conn.setReadTimeout(6000);
+        conn.setInstanceFollowRedirects(false);
+        try {
+            if(conn.getResponseCode()!=200)return null;
+            try(InputStream in=conn.getInputStream(); ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
+                byte[] buf=new byte[8192];
+                for(int n;(n=in.read(buf))!=-1;){
+                    if(bytes.size()+n>limit)return null;
+                    bytes.write(buf,0,n);
+                }
+                return bytes.toString("UTF-8");
+            }
+        } finally { conn.disconnect(); }
     }
     private static synchronized String secret(String op,JSONArray args)throws Exception{
         String id=args.getString(0);

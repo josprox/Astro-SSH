@@ -4,6 +4,14 @@ name: Build manual distribution
 on:
   workflow_dispatch:
     inputs:
+      store_signing:
+        description: "Exigir Authenticode de confianza para MSI/EXE de Partner Center"
+        type: boolean
+        default: false
+      update_store_draft:
+        description: "Actualizar los MSI del borrador de Partner Center tras publicar la versión estable"
+        type: boolean
+        default: false
       create_release:
         description: "Publicar o actualizar los artefactos en GitHub Release"
         required: true
@@ -222,60 +230,14 @@ jobs:
           TAURI_TARGET: ${{ matrix.target }}
           ARCH: ${{ matrix.arch }}
           TAG: ${{ needs.preflight.outputs.tag }}
-          WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
-          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
-        run: |
-          New-Item -ItemType Directory -Force -Path "out-win" | Out-Null
-          bun run tauri build --target $env:TAURI_TARGET --bundles nsis,msi
-
-          $bundleDir = "src-tauri/target/$env:TAURI_TARGET/release/bundle"
-          Get-ChildItem "$bundleDir/nsis/*.exe" -ErrorAction SilentlyContinue | ForEach-Object {
-            Copy-Item $_.FullName "out-win/AstroSSH-$env:TAG-windows-$env:ARCH-setup.exe" -Force
-          }
-          Get-ChildItem "$bundleDir/msi/*.msi" -ErrorAction SilentlyContinue | ForEach-Object {
-            Copy-Item $_.FullName "out-win/AstroSSH-$env:TAG-windows-$env:ARCH-store.msi" -Force
-          }
-
-          # Sign .exe and .msi when Windows signing secrets are configured
-          $pfxPath = Join-Path $env:RUNNER_TEMP "astrossh-win.pfx"
-          $signtool = $null
-          if ($env:WINDOWS_PFX_BASE64 -and $env:WINDOWS_PFX_PASSWORD) {
-            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_PFX_BASE64))
-            $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
-              Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
-              Sort-Object FullName -Descending |
-              Select-Object -First 1 -ExpandProperty FullName
-          }
-
-          try {
-            $binDir = "src-tauri/target/$env:TAURI_TARGET/release"
-            $exe = Get-ChildItem "$binDir/*.exe" | Where-Object { $_.Name -notin @("build-script-build.exe") } | Select-Object -First 1
-            $stage = Join-Path $env:RUNNER_TEMP "portable-$env:ARCH"
-            New-Item -ItemType Directory -Force -Path $stage | Out-Null
-            if ($exe) {
-              Copy-Item $exe.FullName (Join-Path $stage "AstroSSH.exe") -Force
-            }
-
-            if ($signtool -and (Test-Path $pfxPath)) {
-              Write-Host "🔐 Firmando binarios e instaladores de Windows con SHA-256..." -ForegroundColor Cyan
-              $toSign = @(Get-ChildItem "out-win/*.exe", "out-win/*.msi" -ErrorAction SilentlyContinue)
-              if (Test-Path (Join-Path $stage "AstroSSH.exe")) { $toSign += Get-Item (Join-Path $stage "AstroSSH.exe") }
-              foreach ($f in $toSign) {
-                & $signtool sign /f $pfxPath /p $env:WINDOWS_PFX_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $f.FullName
-                if ($LASTEXITCODE -ne 0) { throw "signtool falló al firmar $($f.Name)" }
-              }
-            } else {
-              Write-Warning "WINDOWS_PFX_BASE64 / WINDOWS_PFX_PASSWORD no configurados; continuando sin firma digital."
-            }
-
-            if (Test-Path (Join-Path $stage "AstroSSH.exe")) {
-              Compress-Archive -Path "$stage/*" -DestinationPath "out-win/AstroSSH-$env:TAG-windows-$env:ARCH-portable.zip" -Force
-            }
-          } finally {
-            if (Test-Path $pfxPath) { Remove-Item $pfxPath -Force -ErrorAction SilentlyContinue }
-          }
-
-          Get-ChildItem "out-win" | Format-Table Name, Length
+          STORE_SIGNING: ${{ inputs.store_signing || inputs.update_store_draft }}
+          WINDOWS_PFX_BASE64: ${{ (inputs.store_signing || inputs.update_store_draft) && secrets.WINDOWS_PFX_BASE64 || '' }}
+          WINDOWS_PFX_PASSWORD: ${{ (inputs.store_signing || inputs.update_store_draft) && secrets.WINDOWS_PFX_PASSWORD || '' }}
+          PUBLISH_STABLE: ${{ inputs.create_release && inputs.release_type == 'published' }}
+          ASTROSSH_UPDATER_PUBLIC_KEY: ${{ vars.ASTROSSH_UPDATER_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: ./scripts/windows-release.ps1
 
       - name: 📤 Upload Windows artifacts
         uses: actions/upload-artifact@v4
@@ -458,6 +420,8 @@ jobs:
               b"Lcom/josprox/astrossh/Documents;",
               b"android.intent.action.OPEN_DOCUMENT",
               b"ferrosh.identity.v1",
+              b"updateCatalog",
+              b"openRelease",
           ]
           with zipfile.ZipFile(apks[0]) as z:
               dex = b"".join(z.read(n) for n in z.namelist() if n.endswith(".dex"))
@@ -828,6 +792,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
           RELEASE_TYPE: ${{ inputs.release_type }}
+          GITHUB_WINDOWS: ${{ inputs.build_windows && !inputs.store_signing && !inputs.update_store_draft }}
         run: |
           mapfile -t FILES < <(find dist-release -maxdepth 1 -type f | sort)
           if [ "${#FILES[@]}" -eq 0 ]; then
@@ -835,10 +800,14 @@ jobs:
             exit 1
           fi
 
+          if [ "$GITHUB_WINDOWS" = "true" ]; then
+            WINDOWS_NOTICE="Windows · Descarga directa sin firma Authenticode. Windows puede mostrar una advertencia de editor desconocido. El actualizador de AstroSSH verifica la firma de Tauri."
+          fi
           cat << EOF > "$RUNNER_TEMP/release_header.md"
           ## 🚀 AstroSSH ${RELEASE_TAG}
 
-          Distribución multiplataforma compilada para **Windows** (`.exe`, portable, `.msi` Microsoft Store), **Linux** (`.flatpak`, `.AppImage`, `.deb`, `.rpm`, portable `.tar.gz`), **macOS** (`.dmg`, `.app.zip`), **Android** (`.apk`, `.aab`) e **iOS** (`.ipa`).
+          Descarga el paquete de AstroSSH que corresponda a tu sistema y arquitectura.
+          ${WINDOWS_NOTICE:-}
 
           ### 🔐 Verificación SHA-256
           \`\`\`bash
@@ -849,6 +818,10 @@ jobs:
           EOF
 
           if gh release view "$RELEASE_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            if [ "$(gh release view "$RELEASE_TAG" --repo "$GH_REPO" --json isDraft --jq .isDraft)" != "true" ]; then
+              echo "::error::Versión pública inmutable. Usa una etiqueta nueva."
+              exit 1
+            fi
             gh release upload "$RELEASE_TAG" "${FILES[@]}" --repo "$GH_REPO" --clobber
             edit_args=(release edit "$RELEASE_TAG" --repo "$GH_REPO" --target "$GITHUB_SHA")
             if [ "$RELEASE_TYPE" = "draft" ]; then
@@ -906,3 +879,32 @@ jobs:
               echo "| \`$fname\` | **$size_h** | \`${hash:0:16}...\` |"
             done < dist-release/SHA256SUMS.txt
           } >> "$GITHUB_STEP_SUMMARY"
+
+  store-draft:
+    name: Actualizar borrador de Microsoft Store
+    needs: [preflight, publish, build-windows]
+    if: >-
+      always() && !cancelled() && inputs.update_store_draft &&
+      inputs.create_release && inputs.release_type == 'published' &&
+      needs.publish.result == 'success' && needs.build-windows.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Obtener el script del commit SHA-256 del envío
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256
+          gh auth setup-git
+          git fetch --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout FETCH_HEAD -- scripts/store-draft.mjs
+      - run: node scripts/store-draft.mjs
+        env:
+          RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
+          MS_STORE_PRODUCT_ID: ${{ vars.MS_STORE_PRODUCT_ID }}
+          MS_STORE_SELLER_ID: ${{ vars.MS_STORE_SELLER_ID }}
+          MS_STORE_TENANT_ID: ${{ vars.MS_STORE_TENANT_ID }}
+          MS_STORE_CLIENT_ID: ${{ vars.MS_STORE_CLIENT_ID }}
+          MS_STORE_CLIENT_SECRET: ${{ secrets.MS_STORE_CLIENT_SECRET }}

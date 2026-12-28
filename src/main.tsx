@@ -60,6 +60,7 @@ import {
 } from "./model";
 import "./library.css";
 import { Appearance, useAppearance } from "./Appearance";
+import { useUpdates } from "./Updates";
 import {
 	IdentityForm,
 	PublicKey,
@@ -121,6 +122,7 @@ function App() {
 		[tabs, T] = useState<Tab[]>([]),
 		[active, A] = useState(""),
 		[explore, Explore] = useState(false);
+	const updates = useUpdates(tabs.length > 0 || !snapshot);
 	const [editorIdentity, SetEditorIdentity] = useState<string>();
 	const [ready, Ready] = useState<string[]>([]);
 	const [picked, Pick] = useState<Picked>(),
@@ -1061,6 +1063,7 @@ function App() {
 		>
 			<MenuHost />
 			<DialogHost />
+			{updates.toast}
 			{banner}
 			<WindowBar
 				tabs={tabs}
@@ -1311,6 +1314,7 @@ function App() {
 									</div>
 								)}
 								<div hidden={settingsTab !== "General"}>
+									{updates.panel}
 									<div className="panel fields">
 										<label>
 											Modo

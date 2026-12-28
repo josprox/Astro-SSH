@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.3.4 · Actualizaciones y distribución
+
+- Avisos de nuevas versiones desde Astriom v2 en Android, iOS, Windows, macOS, Linux y CLI.
+- Comprobación manual desde Ajustes y con `astrossh update --check`.
+- Instalación opcional de actualizaciones firmadas con Tauri en Windows MSI y EXE.
+- ZIP de Windows con los dos ejecutables. Android usa el código de versión 5.
+
 ## Android 0.2.0 · Prueba móvil
 
 - Biblioteca con búsqueda, perfiles locales y acceso rápido por SSH.

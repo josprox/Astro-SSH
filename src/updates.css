@@ -1,0 +1,19 @@
+.astroUpdateToast {
+	position: fixed;
+	right: 18px;
+	bottom: 18px;
+	z-index: 80;
+	width: min(350px, 90vw);
+	max-height: 80vh;
+	overflow: auto;
+	overflow-wrap: anywhere;
+	box-shadow: 0 12px 44px #0005;
+}
+.astroUpdateToast small {
+	user-select: text;
+}
+@media (max-width: 600px) {
+	.astroUpdateToast {
+		bottom: calc(80px + env(safe-area-inset-bottom));
+	}
+}

@@ -19,6 +19,12 @@ use tokio::{
 };
 #[derive(Default)]
 pub struct Jobs(Mutex<HashMap<String, Arc<AtomicBool>>>);
+#[cfg(windows)]
+impl Jobs {
+    pub fn busy(&self) -> bool {
+        self.0.lock().map_or(true, |jobs| !jobs.is_empty())
+    }
+}
 #[tauri::command]
 pub fn cancel(jobs: tauri::State<Jobs>, job: String) {
     if let Some(flag) = jobs.0.lock().unwrap().get(&job) {

@@ -66,6 +66,12 @@ enum BackupAction {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Consulta Astriom y muestra la descarga correspondiente
+    Update {
+        /// Solo comprueba la versión
+        #[arg(long)]
+        check: bool,
+    },
     /// Lista servidores guardados en AstroSSH
     #[command(visible_alias = "ls")]
     List {
@@ -652,9 +658,43 @@ fn cmd_doctor() -> Result<()> {
     Ok(())
 }
 
+fn notify_update() {
+    use std::io::IsTerminal;
+    if !io::stdout().is_terminal() || !io::stderr().is_terminal()
+        || std::env::var_os("ASTROSSH_NO_UPDATE_CHECK").is_some() {
+        return;
+    }
+    if let Some(info) = ferrocore::updates::cached() {
+        if info.available {
+            eprintln!("AstroSSH {} disponible. Ejecuta astrossh update para ver la descarga.", info.latest);
+        }
+    } else if let Ok(exe) = std::env::current_exe() {
+        // A short-lived command must not wait for DNS or an HTTP timeout.
+        let _ = Command::new(exe).args(["update", "--check"])
+            .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+    }
+}
+
 fn main() -> Result<()> {
     let cli = Cli::parse();
+    if !matches!(cli.command, Commands::Update { .. } | Commands::List {json:true, ..}
+        | Commands::Completions { .. } | Commands::Exec { .. }) {
+        notify_update();
+    }
     match cli.command {
+        Commands::Update { check } => {
+            let info = ferrocore::updates::check(true)?;
+            println!("Instalada {} · Estable {}", info.current, info.latest);
+            if info.available {
+                println!("Actualización disponible");
+                if !check {
+                    println!("{}", info.url);
+                }
+            } else {
+                println!("Sin actualizaciones para esta plataforma.");
+            }
+            Ok(())
+        }
         Commands::List { json, filter } => cmd_list(json, filter),
         Commands::Connect { target } => {
             let code = run_ssh_interactive(&target, None)?;

@@ -10,6 +10,7 @@ mod ssh;
 pub mod storage;
 mod transfers;
 pub mod vault;
+pub mod updates;
 type Reply<T> = Result<T, String>;
 pub fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
@@ -68,9 +69,16 @@ fn background() -> Reply<()> {
 }
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new()
+        .pubkey(option_env!("ASTROSSH_UPDATER_PUBLIC_KEY").unwrap_or("").trim())
+        .build());
+    builder
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
+            #[cfg(mobile)]
+            let _ = updates::DATA_DIR.set(dir.clone());
             std::fs::create_dir_all(&dir)?;
             let db = storage::init(rusqlite::Connection::open(dir.join("ferrosh.sqlite"))?)?;
             #[cfg(target_os = "android")]
@@ -84,6 +92,10 @@ pub fn run() {
         .manage(credentials::Selection::default())
         .invoke_handler(tauri::generate_handler![
             background,
+            updates::check_updates,
+            updates::open_download,
+            #[cfg(windows)]
+            updates::install_update,
             storage::snapshot,
             storage::update,
             storage::forget,

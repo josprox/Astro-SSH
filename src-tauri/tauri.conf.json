@@ -1,7 +1,13 @@
 {
   "productName": "AstroSSH",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "identifier": "com.josprox.astrossh",
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "requireSignedVersion": true
+    }
+  },
   "build": {
     "beforeDevCommand": "bun run dev",
     "beforeBuildCommand": "bun run build",
@@ -36,6 +42,7 @@
       "icons/icon.icns"
     ],
     "windows": {
+      "allowDowngrades": false,
       "webviewInstallMode": {
         "type": "offlineInstaller"
       },

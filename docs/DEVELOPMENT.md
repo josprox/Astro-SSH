@@ -1,5 +1,7 @@
 # Desarrollo
 
+Consulta la [guía de distribución de Windows](DISTRIBUTION.md) para configurar firmas, actualizaciones y Microsoft Store.
+
 Requisitos de desarrollo en Windows x64 validados en este entorno con Rust estable MSVC 1.99.1, Visual Studio 18 (C++, SDK de Windows), Bun 1.4.4 y WebView2. Node 24.21 estaba disponible para ejecutar las herramientas de JavaScript. Bun gestiona paquetes y scripts. Tauri CLI 2 se instala desde el lockfile.
 
 ```powershell
