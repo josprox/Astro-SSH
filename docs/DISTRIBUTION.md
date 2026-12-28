@@ -57,6 +57,8 @@ Con ambos MSI ya registrados y un borrador disponible, activa `update_store_draf
 
 ## Comportamiento del cliente
 
+El cliente estable selecciona el registro completo con `Canal=release`. Si la raíz es una beta, busca la estable en `Canales` y toma de ella `Version`, `Obligatoria` y `Plataformas`. Las versiones numéricas marcadas como `prerelease` siguen siendo betas. Si no existe una estable, no se propone ninguna instalación.
+
 - Android, iOS, escritorio y CLI utilizan una caché de seis horas. `ASTROSSH_NO_UPDATE_CHECK=1` desactiva consultas automáticas. Los comandos interactivos sin caché lanzan una consulta en segundo plano y muestran el aviso en el siguiente uso. `astrossh update --check` fuerza una consulta y `astrossh update` muestra la URL si hay una versión posterior.
 - En **Ajustes → General** puedes buscar versiones e instalar las actualizaciones de Windows. La instalación automática es opcional, con 30 segundos para posponerla. Cierra conexiones, túneles y transferencias antes de instalar. El control de actividad abarca la instancia gráfica actual. Comprueba por separado otras instancias o procesos CLI.
 - La instalación automática requiere un instalador Windows con marcador de formato y clave pública configurada. El ZIP portable y los demás escritorios muestran la página de descargas. Android abre el enlace al APK universal y en iOS se muestra el enlace a la release para copiarlo. El IPA sin firmar requiere firma y aprovisionamiento. La aplicación nunca ejecuta una URL arbitraria recibida del catálogo.

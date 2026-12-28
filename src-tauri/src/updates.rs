@@ -25,6 +25,15 @@ fn data_dir() -> std::path::PathBuf {
 #[serde(rename_all = "PascalCase")]
 struct Catalog {
     aplicacion: String,
+    #[serde(flatten)]
+    principal: Channel,
+    #[serde(default)]
+    canales: Vec<Channel>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct Channel {
     canal: String,
     version: String,
     #[serde(default)]
@@ -66,10 +75,21 @@ fn installer() -> Option<&'static str> {
 fn parse(bytes: &[u8], os: &str, arch: &str, kind: Option<&'static str>) -> Result<Status> {
     let catalog: Catalog = serde_json::from_slice(bytes)?;
     ensure!(
-        catalog.aplicacion == "com.josprox.astrossh" && catalog.canal == "release",
+        catalog.aplicacion == "com.josprox.astrossh",
         "Catálogo incorrecto"
     );
-    let latest = Version::parse(catalog.version.trim_start_matches('v'))?;
+    // Astriom prioritizes the most recent channel, which can be a numeric beta.
+    // Select a complete record so beta URLs and flags never leak into stable.
+    let release = std::iter::once(&catalog.principal)
+        .chain(&catalog.canales)
+        .find(|entry| entry.canal == "release")
+        .ok_or_else(|| anyhow::anyhow!("No hay canal estable en Astriom"))?;
+    let latest = Version::parse(
+        release
+            .version
+            .strip_prefix('v')
+            .unwrap_or(&release.version),
+    )?;
     ensure!(
         latest.pre.is_empty() && latest.build.is_empty(),
         "Versión no estable"
@@ -79,7 +99,7 @@ fn parse(bytes: &[u8], os: &str, arch: &str, kind: Option<&'static str>) -> Resu
     } else {
         format!("{os}-{arch}")
     };
-    let platform = catalog.plataformas.get(&key);
+    let platform = release.plataformas.get(&key);
     let available = latest > Version::parse(CURRENT)? && platform.is_some_and(|p| !p.is_empty());
     let mut url = format!("{RELEASES}/tag/v{latest}");
     if os == "android" {
@@ -122,7 +142,7 @@ fn parse(bytes: &[u8], os: &str, arch: &str, kind: Option<&'static str>) -> Resu
         current: CURRENT,
         latest: latest.to_string(),
         available,
-        important: catalog.obligatoria && available,
+        important: release.obligatoria && available,
         url: if MSIX { STORE_UPDATES.to_owned() } else { url },
         installer,
     })
@@ -300,6 +320,44 @@ mod tests {
     fn test_parse(c: &serde_json::Value) -> Result<Status> {
         parse(&serde_json::to_vec(c)?, "windows", "x86_64", Some("msi"))
     }
+    #[test]
+    fn stable_channel_is_independent_of_beta_priority() {
+        let mut stable = sample();
+        stable["Etiqueta"] = "estable".into();
+        let mut nested = stable.clone();
+        nested.as_object_mut().unwrap().remove("Aplicacion");
+        let mut beta = serde_json::json!({
+            "Version":"v100.0.0", "Canal":"prerelease", "Etiqueta":"beta",
+            "Obligatoria":false, "Plataformas":{"android-universal":{"apk":{}}}
+        });
+        let mut root = beta.clone();
+        root["Aplicacion"] = stable["Aplicacion"].clone();
+        assert!(test_parse(&root).is_err());
+        for entries in [
+            serde_json::json!([beta, nested]),
+            serde_json::json!([nested, beta]),
+        ] {
+            root["Canales"] = entries;
+            let chosen = test_parse(&root).unwrap();
+            assert_eq!(chosen.latest, "99.10.0");
+            assert_eq!(chosen.url, test_parse(&stable).unwrap().url);
+            assert!(chosen.important && chosen.available);
+            assert!(
+                !parse(
+                    &serde_json::to_vec(&root).unwrap(),
+                    "android",
+                    "aarch64",
+                    None
+                )
+                .unwrap()
+                .available
+            );
+        }
+        beta["Canal"] = "release".into();
+        beta["Aplicacion"] = "com.josprox.emusic".into();
+        assert!(test_parse(&beta).is_err());
+    }
+
     #[test]
     fn mobile_and_desktop_notifications() {
         let mut c = sample();
