@@ -7,6 +7,7 @@ import {
 	FolderOpen,
 	TerminalSquare,
 	Unplug,
+	ArrowLeftRight,
 	Plus,
 	Layers,
 	Database,
@@ -17,9 +18,10 @@ import {
 	Moon,
 } from "lucide-react";
 import logo from "../logo.svg";
-import { run, type Host, type Tab } from "./model";
+import { run, tabName, type Host, type Tab } from "./model";
 
 export function WindowBar({
+	dropTarget,
 	tabs,
 	active,
 	page,
@@ -31,6 +33,7 @@ export function WindowBar({
 	toggle,
 	create,
 }: {
+	dropTarget?: string;
 	tabs: Tab[];
 	active: string;
 	page: string;
@@ -56,7 +59,7 @@ export function WindowBar({
 			<div className="windowtabs">
 				<button
 					type="button"
-					className={!files && !terminal ? "current" : ""}
+					className={!files && !terminal && page !== "Túneles" ? "current" : ""}
 					onClick={() => go("Servidores")}
 				>
 					<Layers />
@@ -71,9 +74,10 @@ export function WindowBar({
 					SFTP
 				</button>
 				{tabs.map((t) => {
-					const isSftp = t.kind === "SFTP";
+					const kind = t.kind ?? "Terminal";
+					const isSftp = kind === "SFTP";
 					const isCurrent =
-						t.id === active && ((isSftp && files) || (!isSftp && terminal));
+						t.id === active && kind === page;
 					return (
 						<div
 							className={
@@ -83,28 +87,31 @@ export function WindowBar({
 							}
 							key={t.id}
 							data-session={t.id}
+							data-drop={dropTarget === t.id}
 						>
 							<button
 								type="button"
 								title={
-									(isSftp ? "SFTP · " : "Terminal · ") +
+									((t.destination?.label ?? kind) + " · ") +
 									t.h.user +
 									"@" +
 									t.h.address
 								}
 								onClick={() => {
 									select(t.id);
-									go(isSftp ? "SFTP" : "Terminal");
+									go(kind);
 								}}
 							>
 								{t.closed ? (
 									<Unplug />
+								) : kind === "Túneles" ? (
+									<ArrowLeftRight />
 								) : isSftp ? (
 									<FolderOpen />
 								) : (
 									<TerminalSquare />
 								)}
-								<span className="truncate">{t.h.name}</span>
+								<span className="truncate">{tabName(t)}</span>
 							</button>
 							<button
 								type="button"

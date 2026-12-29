@@ -79,7 +79,18 @@ async fn copy(
     flag: &AtomicBool,
 ) -> Result<()> {
     valid(&remote)?;
+    #[cfg(not(target_os = "ios"))]
     let dialog = rfd::AsyncFileDialog::new();
+    #[cfg(target_os = "ios")]
+    let handle = if up {
+        tokio::task::spawn_blocking(move || rfd::Document::pick(dir, u64::MAX))
+            .await??
+            .ok_or_else(|| anyhow::anyhow!("Cancelada"))?
+    } else {
+        let name = remote.rsplit('/').next().unwrap_or("");
+        safe(name)?;
+        rfd::Document::output(name)?
+    };
     #[cfg(target_os = "android")]
     let handle = if dir {
         if !up {
@@ -94,7 +105,7 @@ async fn copy(
         dialog.set_file_name(name).save_file().await
     }
     .ok_or_else(|| anyhow::anyhow!("Cancelada"))?;
-    #[cfg(not(target_os = "android"))]
+    #[cfg(desktop)]
     let handle = if up && dir {
         dialog.pick_folder().await
     } else if up {
@@ -119,7 +130,7 @@ async fn copy(
                 .and_then(|n| n.to_str())
                 .ok_or_else(|| anyhow::anyhow!("Nombre inválido"))?,
         )?
-    } else if dir {
+    } else if dir && !cfg!(target_os = "ios") {
         local.push(remote.rsplit('/').next().unwrap_or(""))
     }
     let mut stack = vec![(local, path, dir)];
@@ -205,6 +216,11 @@ async fn copy(
     #[cfg(target_os = "android")]
     if !up {
         handle.commit()?;
+    }
+    #[cfg(target_os = "ios")]
+    if !up {
+        ensure!(!flag.load(Ordering::Relaxed), "Cancelada");
+        tokio::task::spawn_blocking(move || handle.commit()).await??;
     }
     Ok(())
 }

@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.3.5 · Archivos, sesiones y túneles
+
+- Selector de Archivos en iOS para claves SSH, copias y transferencias SFTP.
+- Monitor de túneles con avisos, recuperación y revisión al volver del segundo plano.
+- Mosaico de terminales, comandos para varias sesiones y panel de recursos.
+- Corrección del arranque de Android y sincronización de la versión. Android usa el código 6.
+
 ## 0.3.4 · Actualizaciones y distribución
 
 - Avisos de nuevas versiones desde Astriom v2 en Android, iOS, Windows, macOS, Linux y CLI.

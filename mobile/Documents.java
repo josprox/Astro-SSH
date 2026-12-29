@@ -1,4 +1,4 @@
-package app.ferrosh.mobile;
+package com.josprox.astrossh;
 
 import android.app.Activity;
 import android.content.*;

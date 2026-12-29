@@ -413,6 +413,20 @@ jobs:
 
           # Copy custom AstroSSH launcher icons (override Tauri defaults)
           cp -r src-tauri/icons/android/* src-tauri/gen/android/app/src/main/res/
+          MAIN=src-tauri/gen/android/app/src/main
+          mkdir -p "$MAIN/res/xml"
+          cp mobile/res/xml/astro_network.xml "$MAIN/res/xml/"
+          python3 - "$MAIN/AndroidManifest.xml" << 'PY'
+          import sys, xml.etree.ElementTree as ET
+          path = sys.argv[1]
+          ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", ns)
+          manifest = ET.parse(path)
+          app = manifest.find("application")
+          app.set(f"{{{ns}}}networkSecurityConfig", "@xml/astro_network")
+          app.set(f"{{{ns}}}allowBackup", "false")
+          manifest.write(path, encoding="utf-8", xml_declaration=True)
+          PY
 
           # Keep JNI bridge classes/methods from being stripped by R8/ProGuard
           cat mobile/proguard-rules.pro >> src-tauri/gen/android/app/proguard-rules.pro
@@ -420,9 +434,7 @@ jobs:
           # Wire native Android bridge (Keystore, Documents picker, back button, insets)
           PKG_DIR="src-tauri/gen/android/app/src/main/java/com/josprox/astrossh"
           mkdir -p "$PKG_DIR"
-          for f in Main.java Documents.java MainActivity.kt; do
-            sed 's/package app\.ferrosh\.mobile/package com.josprox.astrossh/g' "mobile/$f" > "$PKG_DIR/$f"
-          done
+          cp mobile/Main.java mobile/Documents.java mobile/MainActivity.kt "$PKG_DIR/"
 
           if ! bun run tauri android build --ci --apk --aab --target aarch64 x86_64; then
             echo "::warning::Primer intento de compilación Android falló; reintentando por posible límite temporal de Maven Central..."
@@ -572,7 +584,7 @@ jobs:
           echo "Scheme detectado: $SCHEME"
 
           # Pre-build the Rust iOS static library directly (no paid Apple cert needed)
-          cargo build --manifest-path src-tauri/Cargo.toml --lib --release --target aarch64-apple-ios
+          cargo build --manifest-path src-tauri/Cargo.toml --lib --release --features tauri/custom-protocol --target aarch64-apple-ios
           LIB_A="$(find src-tauri/target/aarch64-apple-ios/release -maxdepth 1 -name "lib*.a" | head -n 1)"
           if [ -z "$LIB_A" ]; then
             echo "::error::No se generó lib*.a para aarch64-apple-ios"

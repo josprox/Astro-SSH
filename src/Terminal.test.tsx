@@ -180,3 +180,33 @@ it("ejecuta en la pestaña activa, sustituye variables y conserva la salida tras
 	view.unmount();
 	vi.unstubAllGlobals();
 }, 15000);
+
+it("reconecta ante una caída aunque antes se hubiera desactivado y mantiene el temporizador al renderizar", async () => {
+	localStorage.setItem("astro.auto_reconnect", "0");
+	mocks.retry.mockClear();
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			observe = vi.fn();
+			disconnect = vi.fn();
+		},
+	);
+	mocks.connect.mockResolvedValue(undefined);
+	const view = render(<Test />);
+	try {
+		await screen.findByTitle("Ejecutar Carpeta");
+		vi.useFakeTimers();
+		act(() =>
+			mocks.events.get("end-demo")?.({ payload: "Conexión SSH perdida" }),
+		);
+		expect(screen.getByText("Reconectando en 3 s")).toBeTruthy();
+		act(() => vi.advanceTimersByTime(2000));
+		view.rerender(<Test />);
+		act(() => vi.advanceTimersByTime(1000));
+		expect(mocks.retry).toHaveBeenCalledOnce();
+	} finally {
+		view.unmount();
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+	}
+});

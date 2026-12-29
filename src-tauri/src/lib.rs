@@ -1,9 +1,11 @@
 pub mod backup;
 pub mod cli_path;
 pub mod config;
+mod console;
 pub mod credentials;
 mod forward;
 mod local_fs;
+mod observe;
 mod platform;
 mod sftp;
 mod ssh;
@@ -58,7 +60,7 @@ use android::platform_call;
 mod documents;
 #[cfg(target_os = "android")]
 mod keystore;
-#[cfg(target_os = "ios")]
+#[cfg(any(target_os = "ios", test))]
 mod ios_documents;
 use tauri::Manager;
 #[tauri::command]
@@ -103,6 +105,7 @@ pub fn run() {
             credentials::pick_key,
             credentials::discard_key,
             ssh::connect,
+            observe::observe,
             sftp::remote,
             transfers::cancel,
             transfers::transfer,
@@ -113,6 +116,7 @@ pub fn run() {
             backup::preview,
             backup::restore,
             forward::tunnel,
+            forward::check_tunnel,
             ssh::input
         ])
         .run(tauri::generate_context!())

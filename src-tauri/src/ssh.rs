@@ -24,12 +24,13 @@ impl client::Handler for Verify {
         ch: russh::Channel<client::Msg>,
         address: &str,
         port: u32,
-        _: &str,
+        origin: &str,
         _: u32,
         reply: client::ChannelOpenHandle,
         _: &mut client::Session,
     ) -> Result<(), Self::Error> {
-        if address != "127.0.0.1" || port > 65535 {
+        if address != "127.0.0.1" || port > 65535
+            || !origin.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback()) {
             return Ok(());
         }
         let rule = self
@@ -149,9 +150,9 @@ async fn login_with_progress(
     verified();
     let user = h.user.as_str();
     let ok = if h.identity.is_empty() {
-        #[cfg(target_os = "android")]
-        anyhow::bail!("Selecciona una clave SSH o una contraseña en el servidor. Android no incluye un agente SSH.");
-        #[cfg(not(target_os = "android"))]
+        #[cfg(mobile)]
+        anyhow::bail!("Selecciona una clave SSH o una contraseña. AstroSSH móvil requiere una identidad asignada.");
+        #[cfg(desktop)]
         {
             #[cfg(windows)]
             let mut agent =
@@ -209,6 +210,7 @@ pub async fn connect(
     id: String,
     accept: Option<String>,
     test: bool,
+    destination: Option<crate::console::Destination>,
 ) -> Reply<()> {
     let h = crate::reply(|| {
         load(&db.0.lock().unwrap())?
@@ -217,6 +219,7 @@ pub async fn connect(
             .find(|h| h.id == host)
             .ok_or_else(|| anyhow::anyhow!("Servidor desconocido"))
     })?;
+    let command = destination.as_ref().map(|d| d.command(&h)).transpose()?;
     let result = tokio::time::timeout(
         Duration::from_secs(h.timeout.into()),
         login_with_progress(&db, &h, accept, || {
@@ -242,7 +245,12 @@ pub async fn connect(
     ch.request_pty(true, "xterm-256color", 100, 30, 0, 0, &[])
         .await
         .map_err(crate::err)?;
-    ch.request_shell(true).await.map_err(crate::err)?;
+    let interactive = command.is_some();
+    if let Some(command) = command {
+        ch.exec(true, command).await.map_err(crate::err)?;
+    } else {
+        ch.request_shell(true).await.map_err(crate::err)?;
+    }
     let (input, mut rx) = mpsc::channel(256);
     let row = record(&db.0.lock().unwrap(), &h.name, "SSH").map_err(crate::err)?;
     app.state::<Sessions>().0.lock().unwrap().insert(
@@ -256,11 +264,25 @@ pub async fn connect(
         }),
     );
     tauri::async_runtime::spawn(async move {
+        let mut exit_code = 0;
+        let mut completed = false;
         let result:Result<()>=async{
  loop{tokio::select!{
  a=rx.recv()=>match a{Some(Action::Bytes(s))=>ch.data_bytes(s.into_bytes()).await?,Some(Action::Resize(w,h))=>ch.window_change(w,h,0,0).await?,_=>{ch.close().await?;break}},
- msg=ch.wait()=>match msg{Some(ChannelMsg::Data{data}|ChannelMsg::ExtendedData{data,..})=>app.emit(&format!("out-{id}"),data.to_vec())?,Some(ChannelMsg::Failure)=>anyhow::bail!("PTY o shell rechazado"),None|Some(ChannelMsg::Close|ChannelMsg::Eof)=>break,_=>()}
- }} Ok(())}.await;
+ msg=ch.wait()=>match msg{
+    Some(ChannelMsg::Data{data}|ChannelMsg::ExtendedData{data,..})=>app.emit(&format!("out-{id}"),data.to_vec())?,
+    Some(ChannelMsg::Failure)=>anyhow::bail!("PTY o consola rechazada"),
+    Some(ChannelMsg::ExitStatus { exit_status }) => {
+        completed = true;
+        if interactive { exit_code = exit_status; }
+    },
+    Some(ChannelMsg::ExitSignal { .. } | ChannelMsg::Eof) => completed = true,
+    Some(ChannelMsg::Close)=>break,
+    None if completed => break,
+    None => anyhow::bail!("Conexión SSH perdida"),
+    _=>()
+ }
+ }} ensure!(exit_code == 0, "La consola terminó con código {exit_code}. Revisa la salida de la terminal."); Ok(())}.await;
         if let Ok(mut r) = crate::lock(&routes) {
             r.clear();
         }

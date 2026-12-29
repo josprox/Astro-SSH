@@ -86,6 +86,11 @@
 	height: 100%;
 	user-select: text;
 }
+.emulator .xterm .xterm-viewport {
+	background-color: var(--paper);
+	scrollbar-width: thin;
+	scrollbar-color: var(--line) transparent;
+}
 .emulator .xterm-helper-textarea {
 	padding: 0;
 	border: 0;
@@ -201,7 +206,10 @@
 	border-radius: 8px;
 	padding: 6px 7px;
 	color: var(--soft);
-	transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+	transition:
+		background 120ms ease,
+		color 120ms ease,
+		border-color 120ms ease;
 }
 .paneltabs button[aria-pressed="true"],
 .statusline button[aria-pressed="true"] {
@@ -222,6 +230,27 @@
 }
 .panelcontent strong {
 	font-size: 15px;
+}
+.resourceMeter progress {
+	width: 100%;
+	height: 7px;
+	accent-color: var(--accent);
+}
+.resourceMeter,
+.containerGroup {
+	display: grid;
+	gap: 7px;
+	font-variant-numeric: tabular-nums;
+}
+.containerGroup .datum {
+	display: grid;
+	gap: 4px;
+}
+.studio .paneltabs {
+	gap: 3px;
+}
+.studio .paneltabs button {
+	padding: 6px;
 }
 .datum {
 	border-bottom: 1px solid var(--line);
@@ -657,4 +686,493 @@
 	.studio .handshake {
 		justify-content: start;
 	}
+}
+
+.terminalDeck {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+	min-width: 0;
+}
+.terminalDeck.tiled {
+	display: block;
+}
+.tiled .studio[data-current="true"] {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+}
+.tiled .studio .paneTitle {
+	justify-content: flex-start;
+	border-radius: 0;
+	min-height: 30px;
+}
+.tiled .studio[data-current="true"] .paneTitle {
+	color: var(--accent);
+}
+.tiled .studio .sessionpanel {
+	position: absolute;
+	inset: 0 0 0 auto;
+	z-index: 5;
+	max-width: 90%;
+	background: var(--paper);
+	overflow: auto;
+}
+.tiled .statusline {
+	overflow-x: auto;
+	gap: 4px;
+}
+.tiled .statusline > * {
+	flex-shrink: 0;
+}
+.tiled .statusline .truncate,
+.tiled .statusline small {
+	display: none;
+}
+.mosaicBar,
+.mosaicBar label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.mosaicBar {
+	padding: 6px 10px;
+	background: var(--nav);
+	border-bottom: 1px solid var(--line);
+	flex-wrap: wrap;
+}
+.mosaicBar label {
+	max-width: 165px;
+	cursor: pointer;
+	font-size: 12px;
+}
+.mosaicBar strong {
+	color: #f87171;
+}
+.mosaicBar input[type="checkbox"] {
+	width: 15px;
+	height: 15px;
+	accent-color: var(--mint);
+}
+.mosaicBar input[type="text"] {
+	flex: 1;
+	min-width: 165px;
+}
+.mosaicBar button,
+.mosaicBar input[type="text"] {
+	padding: 6px 10px;
+	font-size: 13px;
+}
+
+/* Terminal workspace */
+.studio.console {
+	--glass: color-mix(in srgb, var(--paper) 96%, var(--ink));
+	--faint: color-mix(in srgb, var(--ink) 58%, var(--paper));
+	--tint: color-mix(in srgb, var(--accent) 10%, transparent);
+	--line: color-mix(in srgb, var(--ink) 10%, var(--paper));
+}
+.studio .screenpane {
+	margin: 0;
+	box-shadow: none;
+	border: none;
+	border-radius: 0;
+	background: var(--paper);
+}
+.studio .emulator {
+	inset: 59px 8px 10px 18px;
+}
+.terminalHead,
+.panelHeading {
+	height: 44px;
+	flex-shrink: 0;
+	padding: 0 15px;
+	background: var(--glass);
+	border-bottom: 1px solid var(--line);
+	font-size: 13px;
+}
+.terminalHead > svg {
+	color: var(--accent);
+}
+.terminalHead b {
+	max-width: 42%;
+}
+.terminalHead small {
+	color: var(--faint);
+	max-width: 28%;
+}
+.studio :is(.terminalHead, .panelHeading, .queryTools) button {
+	background: transparent;
+	color: var(--soft);
+	border: 0;
+	border-radius: 7px;
+	padding: 6px;
+	min-height: 28px;
+	gap: 6px;
+	font-size: 12px;
+}
+.studio :is(.terminalHead, .panelHeading, .queryTools) svg.lucide {
+	width: 16px;
+	height: 16px;
+}
+.studio .termfind {
+	top: 48px;
+}
+.studio .statusline {
+	min-height: 30px;
+	padding-inline: 16px;
+	font-size: 11.5px;
+	background: var(--glass);
+}
+.statusline > b,
+.statusline > svg {
+	color: var(--accent);
+}
+.statusline .themeName {
+	border-left: 1px solid var(--line);
+	padding-left: 12px;
+}
+.studio .toolRail {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	align-items: stretch;
+	flex: 0 0 76px;
+	padding: 10px 6px;
+	overflow: auto;
+	background: color-mix(in srgb, var(--paper) 98%, var(--ink));
+	border-left: 1px solid var(--line);
+	scrollbar-width: none;
+}
+.studio .toolRail button {
+	position: relative;
+	border: none;
+	border-radius: 10px;
+	background: transparent;
+	color: var(--soft);
+	font-size: 10px;
+	letter-spacing: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	justify-content: center;
+	padding: 10px 2px;
+	min-height: 57px;
+	flex-shrink: 0;
+}
+.studio .toolRail button svg.lucide {
+	width: 19px;
+	height: 19px;
+	stroke-width: 1.7;
+}
+.studio .toolRail button[aria-pressed="true"] {
+	color: var(--accent);
+	background: var(--tint);
+}
+.toolRail button[aria-pressed="true"]::before {
+	content: "";
+	position: absolute;
+	left: -6px;
+	width: 3px;
+	height: 24px;
+	border-radius: 0 4px 4px 0;
+	background: var(--accent);
+}
+.studio[data-focus="true"] .toolRail,
+.studio[data-focus="true"] .statusline {
+	display: none;
+}
+@media (min-width: 821px) {
+	.studio .sessionpanel {
+		width: clamp(300px, 23vw, 382px);
+		margin: 0;
+		border-radius: 0;
+		border: 0;
+		border-left: 1px solid var(--line);
+		background: var(--glass);
+		box-shadow: none;
+		backdrop-filter: none;
+	}
+	.studio .panelcontent {
+		padding: 16px;
+		gap: 14px;
+	}
+}
+.panelHeading strong {
+	font-size: 14px;
+	letter-spacing: -0.02em;
+}
+.studio .panelcontent {
+	scrollbar-width: thin;
+	scrollbar-color: var(--line) transparent;
+	font-size: 13px;
+}
+.studio .panelcontent > * {
+	flex-shrink: 0;
+	min-width: 0;
+}
+.studio .hostIdentity {
+	padding: 12px;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: linear-gradient(112deg, var(--tint), transparent);
+}
+.studio .hostFacts {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1px;
+	background: var(--line);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	overflow: hidden;
+}
+.studio .hostFacts .datum {
+	display: grid;
+	gap: 4px;
+	padding: 10px;
+	background: var(--glass);
+	border: 0;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+}
+.studio .hostFacts small {
+	font-size: 11px;
+	color: var(--faint);
+}
+.studio .autoStatus {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	color: var(--accent);
+	font-size: 12px;
+}
+.studio .autoStatus svg {
+	width: 14px;
+}
+.studio .queryTools {
+	gap: 3px;
+	border-bottom: 1px solid var(--line);
+	padding-bottom: 6px;
+}
+.queryTools small {
+	font-variant-numeric: tabular-nums;
+	font-size: 11px;
+}
+.metricsGrid {
+	display: grid;
+	gap: 14px;
+}
+.studio .resourceMeter {
+	--bar: var(--accent);
+	gap: 6px;
+}
+.resourceMeter[data-resource="Memoria"] {
+	--bar: var(--sky);
+}
+.resourceMeter[data-resource="Disco /"] {
+	--bar: var(--violet);
+}
+.resourceMeter span {
+	color: var(--bar);
+	font-weight: 650;
+}
+.studio .resourceMeter progress {
+	appearance: none;
+	border: 0;
+	overflow: hidden;
+	border-radius: 8px;
+	background: var(--line);
+	height: 6px;
+}
+.resourceMeter progress::-webkit-progress-bar {
+	background: transparent;
+}
+.resourceMeter progress::-webkit-progress-value {
+	background: var(--bar);
+	border-radius: 8px;
+	transition: width 0.4s;
+}
+.resourceMeter progress::-moz-progress-bar {
+	background: var(--bar);
+}
+.studio .resourceMeter small {
+	font-size: 11px;
+}
+.networkStats {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+}
+.networkStats > span {
+	padding: 10px;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	background: var(--paper);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.studio .networkStats small {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 400;
+	margin-bottom: 4px;
+}
+.networkStats svg.lucide {
+	width: 15px;
+	height: 15px;
+	color: var(--accent);
+}
+.networkStats > span + span svg {
+	color: var(--sky);
+}
+.studio .containerSearch {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	border: 1px solid var(--line);
+	border-radius: 9px;
+	background: var(--paper);
+	padding: 0 10px;
+	color: var(--soft);
+}
+.studio .containerSearch input {
+	border: 0;
+	background: none;
+	min-width: 0;
+	width: 100%;
+	padding: 10px 0;
+	outline: 0;
+	color: var(--ink);
+}
+.containerSearch:focus-within {
+	outline: 1px solid var(--accent);
+}
+.studio .containerGroup {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 9px;
+}
+.containerGroup + .containerGroup {
+	border-top: 1px solid var(--line);
+	padding-top: 14px;
+}
+.studio .engineHead strong {
+	font-size: 13px;
+}
+.engineHead > svg {
+	color: var(--sky);
+}
+.engineHead > span {
+	color: var(--accent);
+	background: var(--tint);
+	border-radius: 6px;
+	padding: 2px 8px;
+	font-size: 12px;
+}
+.studio .engineHead small {
+	color: var(--faint);
+	font-size: 11px;
+}
+.studio .queryWarning {
+	color: var(--amber);
+	font-weight: 600;
+}
+.studio .dockerAuth,
+.guestRow,
+.studio .containerGroup .datum {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	background: var(--paper);
+	border: 1px solid var(--line);
+	padding: 12px;
+	gap: 7px;
+	border-radius: 11px;
+}
+.guestRow i {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--faint);
+	flex: none;
+}
+.guestRow i[data-active="true"] {
+	background: var(--accent);
+	box-shadow: 0 0 0 3px var(--tint);
+}
+.studio .guestRow small {
+	font-size: 11px;
+}
+.studio .containerGroup button {
+	justify-content: center;
+	border-radius: 8px;
+	font-size: 12px;
+	gap: 6px;
+}
+.containerGroup button svg.lucide {
+	width: 15px;
+	height: 15px;
+}
+.studio .guestRow button,
+.studio .sudoChoice[aria-pressed="true"] {
+	background: var(--tint);
+	color: var(--accent);
+	border-color: transparent;
+}
+.tiled .studio .emulator {
+	inset: 10px;
+}
+.tiled .studio .termfind {
+	top: 6px;
+}
+@media (max-width: 1100px) {
+	.studio .toolRail {
+		flex-basis: 48px;
+	}
+	.studio .toolRail button {
+		min-height: 38px;
+	}
+	.toolRail button span {
+		display: none;
+	}
+}
+@media (max-width: 820px) {
+	.studio .toolRail {
+		flex-direction: row;
+		justify-content: space-evenly;
+		flex: 0 0 42px;
+		padding: 2px;
+		border: 0;
+		border-top: 1px solid var(--line);
+	}
+	.studio .toolRail button {
+		min-width: 40px;
+	}
+	.toolRail button[aria-pressed="true"]::before {
+		display: none;
+	}
+	.studio .emulator {
+		inset: 44px 4px 6px 9px;
+	}
+	.studio .terminalHead,
+	.studio .panelHeading {
+		height: 37px;
+		padding: 0 8px;
+		gap: 5px;
+	}
+	.terminalHead small {
+		display: none;
+	}
+}
+.tiled .studio .toolRail {
+	flex-basis: 42px;
+	padding: 4px;
+}
+.tiled .toolRail button span {
+	display: none;
+}
+.tiled .studio .toolRail button {
+	min-height: 34px;
+	padding: 4px;
+}
+.tiled .studio .sessionpanel {
+	right: 42px;
+	max-width: calc(100% - 42px);
 }

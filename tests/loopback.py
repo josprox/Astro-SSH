@@ -1,4 +1,4 @@
-import asyncio, asyncssh, tempfile, os, secrets, pathlib
+import asyncio, asyncssh, tempfile, os, secrets, pathlib, subprocess
 registry=pathlib.Path(os.environ.get('CARGO_HOME',pathlib.Path.home()/'.cargo'))/'registry'/'src'
 examples=next(registry.glob('*/ssh-key-0.7.1/tests/examples'))
 test_public=asyncssh.read_public_key(examples/'id_rsa_3072.pub')
@@ -24,9 +24,15 @@ async def main():
         async with await asyncssh.create_server(Server,'127.0.0.1',0,server_host_keys=[key],
             process_factory=shell,sftp_factory=lambda ch: asyncssh.SFTPServer(ch,chroot=root)) as server:
             env=dict(os.environ, FERRO_PPK=str(examples),FERRO_TEST_PASSWORD=secret, FERRO_TEST_PORT=str(server.get_port()),FERRO_TEST_FP=key.get_fingerprint())
-            proc=await asyncio.create_subprocess_exec('cargo','test','--offline','--manifest-path','src-tauri/Cargo.toml','loopback','--','--ignored',env=env)
-            return await proc.wait()
+            command = ['cargo', 'test', '--offline', '--locked', '--manifest-path',
+                       'src-tauri/Cargo.toml', '--lib', 'integration::loopback', '--', '--ignored', '--exact']
+            return await asyncio.to_thread(subprocess.call, command, env=env)
 secret=secrets.token_hex(24)
+if os.name == "nt" and hasattr(asyncio, "Runner"):
+    # Refusing a changed host key closes the socket during the handshake.
+    # Windows Proactor may then raise a second reset in its shutdown callback.
+    with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
+        raise SystemExit(runner.run(main()))
 raise SystemExit(asyncio.run(main()))
 
 

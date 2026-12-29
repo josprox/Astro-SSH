@@ -36,6 +36,24 @@ mobile/res/drawable/
 
 # Local deliverables
 entregas/
+/astrossh img de tiendas/
+/src-tauri/migrations/*.sql.zip
+/lux-tty/
+/out-*/
+
+# Local configuration, credentials and Apple build products
+.env
+.env.*
+!.env.example
+*.p8
+*.pfx
+*.key
+*.pem
+*.ppk
+*.fsh
+*.xcarchive/
+xcuserdata/
+DerivedData/
 
 # OS / Editor
 .DS_Store

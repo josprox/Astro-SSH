@@ -243,7 +243,7 @@ pub async fn open_download(version: String) -> crate::Reply<()> {
     #[cfg(target_os = "android")]
     crate::platform_call("openRelease", serde_json::json!([info.url])).map_err(crate::err)?;
     #[cfg(target_os = "ios")]
-    return Err(info.url);
+    return crate::ios_documents::open_url(info.url).await;
     #[cfg(desktop)]
     let browser = if cfg!(windows) {
         "explorer.exe"

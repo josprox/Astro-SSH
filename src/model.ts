@@ -48,12 +48,27 @@ export type Snapshot = {
 	}[];
 	known: [string, string][];
 };
+export type Destination = {
+	sudo?: boolean;
+	engine: "docker" | "podman" | "pct" | "qm" | "tmux" | "screen";
+	id: string;
+	label: string;
+};
 export type Tab = {
+	tunnelOwner?: string;
+	interrupted?: boolean;
+	attempt?: number;
+	destination?: Destination;
 	id: string;
 	h: Host;
 	closed?: boolean;
-	kind?: "Terminal" | "SFTP";
+	kind?: "Terminal" | "SFTP" | "Túneles";
+	cwd?: string;
+	follow?: boolean;
 };
+export const isTerminal = (t: Tab) => (t.kind ?? "Terminal") === "Terminal";
+export const tabName = (t: Tab) =>
+	t.destination ? t.destination.label + " · " + t.h.name : t.h.name;
 export const fresh = (): Host => ({
 	id: crypto.randomUUID(),
 	name: "",

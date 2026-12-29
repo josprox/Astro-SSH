@@ -42,4 +42,11 @@ if (updatedCargo === cargo && !cargo.includes(`version="${version}"`) && !cargo.
 }
 fs.writeFileSync(cargoPath, updatedCargo, "utf8");
 
+// Keep --locked CI builds reproducible without touching third-party versions.
+const lockPath = path.join(root, "src-tauri", "Cargo.lock");
+const lock = fs.readFileSync(lockPath, "utf8");
+const entry = /(\[\[package\]\]\r?\nname = "ferrosh"\r?\nversion = ")[^"]+(")/;
+if (!entry.test(lock)) throw new Error("Missing ferrosh package in Cargo.lock");
+fs.writeFileSync(lockPath, lock.replace(entry, (_, start, end) => start + version + end));
+
 console.log(`Synced AstroSSH version to ${version}`);

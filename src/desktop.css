@@ -135,7 +135,7 @@ footer,
 .winbuttons button:nth-child(2) svg {
 	width: 12px;
 }
-/* Only hide native window chrome buttons on Android where OS handles them */
+/* Android and iOS manage their own window chrome. */
 .no-window-controls .winbuttons,
 .no-window-controls .dragspace {
 	display: none;
@@ -837,6 +837,44 @@ footer svg:last-of-type {
 	}
 	.workspace {
 		width: 100%;
+	}
+}
+@media (max-width: 560px) {
+	.windowbar .wordmark,
+	.tools > .grow,
+	.tools button span {
+		display: none;
+	}
+	.windowbar > button {
+		padding-inline: 8px;
+	}
+	.windowtabs > button {
+		padding-inline: 8px;
+		gap: 5px;
+	}
+	.tools {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr)) 38px 38px;
+	}
+	.tools .create {
+		grid-column: span 2;
+	}
+	.tools button:not(.create) {
+		padding: 0;
+	}
+	.tools select {
+		width: 100%;
+		max-width: none;
+		min-width: 0;
+	}
+	.inventory > .tools {
+		margin-bottom: 14px;
+	}
+}
+@media (max-width: 370px) {
+	.windowtabs > button {
+		font-size: 0;
+		gap: 0;
 	}
 }
 @media (max-height: 530px) {

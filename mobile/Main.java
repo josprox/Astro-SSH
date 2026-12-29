@@ -1,4 +1,4 @@
-package app.ferrosh.mobile;
+package com.josprox.astrossh;
 
 import android.app.*;
 import android.os.*;
@@ -41,6 +41,10 @@ final class Main {
             JSONArray call=new JSONArray(payload),args=call.getJSONArray(1);
             String op=call.getString(0);
             Main owner=active;
+            if(op.equals("probeWeb")){
+                try { return probeWeb(args.getString(0),args.getInt(1)); }
+                catch(IOException offline){ return null; }
+            }
             if(op.equals("updateCatalog")){
                 try { return updateCatalog(args.getString(0),args.getInt(1)); }
                 catch(IOException offline){ return null; }
@@ -58,6 +62,20 @@ final class Main {
             if(owner!=null)owner.owner.runOnUiThread(()->android.widget.Toast.makeText(owner.owner,"No se pudo completar la operación ("+msg+").",android.widget.Toast.LENGTH_LONG).show());
         }
         return null;
+    }
+    private static String probeWeb(String protocol,int port)throws IOException{
+        if(!("https".equals(protocol)||"http".equals(protocol))||port<1||port>65535)return null;
+        java.net.URL url=new java.net.URL(protocol,"127.0.0.1",port,"/");
+        java.net.HttpURLConnection conn=(java.net.HttpURLConnection)url.openConnection(java.net.Proxy.NO_PROXY);
+        conn.setInstanceFollowRedirects(false);
+        conn.setUseCaches(false);
+        conn.setRequestMethod("HEAD");
+        conn.setConnectTimeout(3000);
+        conn.setReadTimeout(3000);
+        try {
+            int code=conn.getResponseCode();
+            return code>=100&&code<=599 ? Integer.toString(code) : null;
+        } finally { conn.disconnect(); }
     }
     private static String updateCatalog(String url,int limit)throws IOException{
         javax.net.ssl.HttpsURLConnection conn=(javax.net.ssl.HttpsURLConnection)new java.net.URL(url).openConnection();

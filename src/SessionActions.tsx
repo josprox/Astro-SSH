@@ -207,6 +207,7 @@ export function TerminalMenu({
 	);
 }
 export function SessionSummary({
+	countdown,
 	host,
 	address,
 	duration,
@@ -220,6 +221,7 @@ export function SessionSummary({
 	address: string;
 	duration: string;
 	ended: number;
+	countdown?: number | null;
 	error: string;
 	retry: () => void;
 	close: () => void;
@@ -250,6 +252,7 @@ export function SessionSummary({
 						{new Date(ended).toLocaleTimeString()}
 					</small>
 					{error && <div className="sessionerror">{error}</div>}
+					{countdown != null && <small>Reconectando en {countdown} s</small>}
 				</div>
 				<div className="endbuttons">
 					<button type="button" onClick={retry}>

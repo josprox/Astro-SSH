@@ -133,17 +133,21 @@ pub async fn export(
                 _ => anyhow::bail!("Formato inválido"),
             };
             ensure!(out.len() as u64 <= MAX, "Copia demasiado grande");
-            if let Some(path) = rfd::FileDialog::new()
+            #[cfg(target_os = "ios")]
+            let destination = Some(rfd::Document::output(&format!("astrossh.{format}"))?);
+            #[cfg(not(target_os = "ios"))]
+            let destination = rfd::FileDialog::new()
                 .set_file_name(format!("astrossh.{format}"))
-                .save_file()
-            {
+                .save_file();
+            if let Some(path) = destination {
                 let mut f = std::fs::OpenOptions::new()
                     .create_new(true)
                     .write(true)
                     .open(&path)?;
                 f.write_all(&out)?;
                 f.sync_all()?;
-                #[cfg(target_os = "android")]
+                drop(f);
+                #[cfg(mobile)]
                 path.commit()?;
             } else {
                 anyhow::bail!("Cancelada")
@@ -163,11 +167,13 @@ pub async fn preview(
     let pass = Zeroizing::new(password);
     let p = tokio::task::spawn_blocking(move || {
         crate::reply(|| {
-            let path = rfd::FileDialog::new()
-                .pick_file()
-                .ok_or_else(|| anyhow::anyhow!("Cancelada"))?;
+            #[cfg(target_os = "ios")]
+            let selected = rfd::Document::pick(false, MAX)?;
+            #[cfg(not(target_os = "ios"))]
+            let selected = rfd::FileDialog::new().pick_file();
+            let path = selected.ok_or_else(|| anyhow::anyhow!("Cancelada"))?;
             let mut bytes = vec![];
-            std::fs::File::open(path)?
+            std::fs::File::open(&path)?
                 .take(MAX + 1)
                 .read_to_end(&mut bytes)?;
             ensure!(bytes.len() as u64 <= MAX, "Copia demasiado grande");

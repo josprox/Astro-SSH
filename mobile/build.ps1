@@ -7,7 +7,8 @@ try {
  $env:ANDROID_NDK_HOME=$env:NDK_HOME
  $project="src-tauri/gen/android"
  if(!(Test-Path "$project/gradlew.bat")){bun run tauri android init --ci --skip-targets-install}
- $kt="$project/app/src/main/java/app/ferrosh/mobile"
+ $kt="$project/app/src/main/java/com/josprox/astrossh"
+ New-Item -Force -ItemType Directory $kt | Out-Null
  Copy-Item mobile/Main.java,mobile/Documents.java,mobile/MainActivity.kt $kt -Force
  New-Item -Force -ItemType Directory mobile/res/drawable,mobile/build/native/arm64-v8a,mobile/build/native/x86_64,entregas | Out-Null
  Copy-Item src-tauri/icons/128x128.png mobile/res/drawable/ferro.png -Force

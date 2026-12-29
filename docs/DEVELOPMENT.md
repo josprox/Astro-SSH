@@ -36,7 +36,28 @@ python -m venv .venv
 
 Para validar manualmente en una VM limpia, instalar sin red, registrar un host de laboratorio, editarlo y reiniciar. Abrir dos sesiones con la misma identidad. Subir y descargar un archivo grande, comprobar su contenido, cancelar otro y verificar el destino. Editar un texto, simular cambios externos, cerrar las sesiones y exportar FSH. Restaurar en un perfil limpio, volver a verificar la huella y conectar. Probar el rechazo de clave cambiada y la negativa a borrar una identidad referenciada.
 
-## Plataformas pendientes
+## Comprobación multiplataforma
+
+| Plataforma | Qué comprobar antes de publicar |
+| --- | --- |
+| Windows y Linux | Ejecutar `cargo test --locked --all-targets --manifest-path src-tauri/Cargo.toml` y la prueba aislada en cada sistema. Abrir la interfaz y comprobar el almacén de credenciales con un perfil de prueba. |
+| macOS e iOS | Ejecutar manualmente el flujo CI en GitHub Actions. El trabajo Apple prueba el motor en macOS y compila los binarios para Intel y Apple Silicon y la biblioteca para iOS ARM64. Probar también el arranque en cada destino. |
+| Android | Ejecutar `./mobile/build.ps1` en Windows. Instalar el APK de prueba en un emulador x86_64 y un dispositivo ARM64. Verificar que aparece el inventario tras un arranque en frío y al volver del segundo plano. |
+
+En Android, el paquete de las clases Kotlin y Java debe coincidir con el identificador de Tauri y los símbolos JNI de Rust. Si la actividad se cierra al iniciar, revisar `adb logcat -b crash -d` y comprobar que se generó `com.josprox.astrossh.Rust`.
+
+Para probar los túneles, usar dos servidores de laboratorio y un destino HTTP temporal. Confirmar los estados por servidor, detener el destino, esperar el aviso y restablecerlo. Verificar la recuperación, cerrar el túnel manualmente y comprobar que sigue cerrado. En móviles, repetir tras bloquear y desbloquear la pantalla. El sistema puede suspender las comprobaciones en segundo plano. Al volver se revisan las pendientes.
+
+En un túnel local, probar TCP, HTTP y HTTPS. La petición HEAD va a 127.0.0.1, sin proxy ni redirecciones. Para HTTPS, usar un certificado válido para esa dirección. En Android solo se permite HTTP sin cifrar en 127.0.0.1. En móvil, verificar también el regreso desde el navegador.
+
+### Archivos en iOS
+
+El puente de UIKit en `src-tauri/ios/Documents.m` se compila con el SDK de Xcode. Las pruebas de Rust cubren las carpetas temporales y las validaciones. Para comprobar la interfaz en iPhone y iPad se necesita ejecutar la aplicación.
+
+1. Seleccionar una clave privada de prueba en Archivos y repetir con una clave mayor de 64 KiB. Cancelar y volver a abrir el selector.
+2. Exportar una copia FSH, elegir un proveedor y comprobar que se puede previsualizar de nuevo. Cancelar otra exportación y verificar que la operación aparece cancelada.
+3. Subir y descargar un archivo y una carpeta con subcarpetas, tanto en almacenamiento local como en iCloud Drive. Comprobar nombres y contenido. Probar dos solicitudes seguidas.
+4. Las importaciones se copian a un directorio temporal privado y las descargas se exportan una vez completas. Reservar espacio para esa copia. El acceso al proveedor termina al acabar la lectura y el directorio se elimina al liberar el documento.
 
 macOS necesita Xcode y llavero de usuario. Linux requiere WebKitGTK 4.1, GTK y D-Bus con Secret Service. Revisar dependencias de compilación y paquetes en cada distribución. Validar x64 y ARM64 en máquinas nativas, incluidos permisos, rutas, teclados y llavero. Los iconos se regeneran con `bun run tauri icon logo.svg`.
 

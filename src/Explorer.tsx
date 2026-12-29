@@ -6,12 +6,13 @@ import {
 	setDragItem,
 } from "./LocalPane";
 import { FileGlyph, fileTypeLabel } from "./sftpIcons";
+import { Versions } from "./versions";
 import { mobile, invoke, listen } from "./runtime";
 import { decide, askText, inform } from "./Dialogs";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { showMenu } from "./ContextMenu";
 import { ServerMark } from "./Desktop";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
 	ArrowUp,
 	ArrowLeft,
@@ -89,6 +90,8 @@ function isLightTheme(theme: string) {
 }
 
 export function Explorer({
+	visible,
+	target,
 	tabs,
 	hosts,
 	current,
@@ -98,6 +101,8 @@ export function Explorer({
 	refresh,
 }: {
 	tabs: Tab[];
+	visible: boolean;
+	target?: string;
 	hosts: Host[];
 	current: string;
 	limit: number;
@@ -105,6 +110,8 @@ export function Explorer({
 	onConnectHost: (h: Host) => void;
 	refresh: () => void;
 }) {
+	const [versions] = useState(() => new Versions());
+	useEffect(() => versions.prune(tabs.map(t => t.id)), [tabs, versions]);
 	const [id, I] = useState(""),
 		[listing, L] = useState<Listing>({ path: ".", files: [] }),
 		[sel, S] = useState<FileInfo>(),
@@ -213,6 +220,7 @@ export function Explorer({
 		}
 	}
 
+	const opened = useRef("");
 	async function switchTo(sid: string) {
 		if (
 			edit &&
@@ -224,14 +232,36 @@ export function Explorer({
 		I(sid);
 		L({ path: ".", files: [] });
 		S(undefined);
-		run(load(".", undefined, sid));
+		const destination = tabs.find(t => t.id === sid);
+		opened.current = sid === id ? "" : sid;
+		run(load(destination?.follow && destination.cwd ? destination.cwd : ".", undefined, sid));
 	}
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: el ciclo de vida depende del identificador o estado indicado, no de callbacks recreados en cada render.
+	const requested = tabs.find(t => t.id === target) ?? tabs.find(t => t.id === current);
+	const requestedId = requested?.id;
+	// Honor a terminal's explicit request only on entry, leaving manual tab selection intact.
+	const enterSession = useEffectEvent((sid: string, explicit: boolean) => {
+		if (sid === id) return;
+		if (explicit || (!edit && (!activeTab || requested?.follow || requested?.kind === "SFTP")))
+			void switchTo(sid);
+	});
 	useEffect(() => {
-		if (current && (!id || (!tabs.some((t) => t.id === id) && !edit)))
-			switchTo(current);
-	}, [current]);
+		if (visible && requestedId) enterSession(requestedId, !!target);
+	}, [visible, requestedId, target]);
+
+	const folder = activeTab?.follow ? activeTab.cwd : undefined;
+	// Follow changes from this shell only. Manual navigation stays put until the next cd.
+	const followPath = useEffectEvent((next: string) => {
+		if (next !== path && !opened.current) run(load(next));
+	});
+	const editing = !!edit;
+	useEffect(() => {
+		if (opened.current === id) {
+			opened.current = "";
+			return;
+		}
+		if (visible && !editing && folder) followPath(folder);
+	}, [visible, id, folder, editing]);
 
 	useEffect(() => {
 		A(undefined);
@@ -278,7 +308,8 @@ export function Explorer({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: el ciclo de vida depende del identificador o estado indicado, no de callbacks recreados en cada render.
 	useEffect(() => {
 		for (const j of jobs) {
-			if (pending.current.size >= limit) break;
+			// Mobile document providers present one system picker at a time.
+			if (pending.current.size >= (mobile ? 1 : limit)) break;
 			if (j.status !== "Pendiente" || pending.current.has(j.job)) continue;
 			const { job, id: sid, up, dir, source } = j;
 			pending.current.add(job);
@@ -395,6 +426,7 @@ export function Explorer({
 				})
 			: edit.path;
 		if (!p) return;
+		let previous = as ? undefined : edit.original;
 		try {
 			await call(
 				"save",
@@ -416,8 +448,12 @@ export function Explorer({
 				throw e;
 			const latest = await call<string>("read", p);
 			await call("save", p, undefined, edit.text, latest);
+			previous = latest;
 		}
-		E({ ...edit, path: p, original: edit.text });
+		if (previous !== undefined && previous !== edit.text)
+			versions.keep(id, p, previous);
+		E(current => current && current.path === edit.path
+			? { ...current, path: p, original: edit.text } : current);
 		await load();
 	}
 
@@ -640,6 +676,18 @@ export function Explorer({
 									{edit.path}
 									{edit.text !== edit.original ? " •" : ""}
 								</b>
+								{versions.list(id, edit.path).length > 0 && (
+									<select aria-label="Restaurar versión anterior" value=""
+										onChange={async event => {
+											const version = versions.list(id, edit.path).find(v => v.number === Number(event.target.value));
+											if (!version) return;
+											if (edit.text !== edit.original && !await decide("Restaurar versión", "Se perderán los cambios sin guardar. El servidor seguirá intacto hasta que guardes.", "Restaurar", "danger")) return;
+											E(current => current === edit ? {...edit, text: version.text} : current);
+										}}>
+										<option value="" disabled>Versiones anteriores</option>
+										{versions.list(id, edit.path).map(v => <option key={v.number} value={v.number}>#{v.number} · {v.time.toLocaleString()}</option>)}
+									</select>
+								)}
 								<button type="button" className="primary" onClick={() => run(save(false))}>
 									Guardar
 								</button>
@@ -681,6 +729,7 @@ export function Explorer({
 										<ServerMark host={activeTab.h} />
 										<span className="truncate">{activeTab.h.name}</span>
 										<span className="dot" />
+										{activeTab.follow && <small title={activeTab.cwd || "Esperando OSC 7"}>Sigue terminal</small>}
 									</div>
 								) : (
 									<div className="sftpHostBadge">
@@ -720,7 +769,7 @@ export function Explorer({
 										>
 											<FilePlus />
 										</button>
-										<button
+										{!mobile && <button
 											type="button"
 											className={showLocal ? "active" : ""}
 											title="Mostrar/ocultar explorador local"
@@ -738,7 +787,7 @@ export function Explorer({
 											}
 										>
 											{showLocal ? "Ocultar local" : "Panel local"}
-										</button>
+										</button>}
 										<button
 											type="button"
 											className="iconbtn"

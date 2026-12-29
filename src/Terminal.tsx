@@ -1,4 +1,9 @@
+import { bounds } from "./useDeck";
+import type { Rect } from "./deck";
+import { GripHorizontal } from "lucide-react";
 import { TerminalKeys } from "./ui/TerminalKeys";
+import { directory, bashIntegration } from "./observe";
+import { Containers, MonitorPanel, Sessions } from "./ObservePanel";
 import { mobile } from "./runtime";
 import { decide } from "./Dialogs";
 import { classifyEnv, HEALTH_CHECK_CMD, isDangerousCommand } from "./env";
@@ -10,10 +15,32 @@ import { SearchAddon } from "@xterm/addon-search";
 import "@xterm/xterm/css/xterm.css";
 import { invoke } from "./runtime";
 import { listen } from "./runtime";
-import { type Settings, type Host, type Tab, send, report, run } from "./model";
-export async function login(h: Host, id: string, test = false) {
+import {
+	type Settings,
+	type Host,
+	type Tab,
+	type Destination,
+	tabName,
+	send,
+	report,
+	run,
+} from "./model";
+export async function login(
+	h: Host,
+	id: string,
+	test = false,
+	target?: Destination,
+) {
+	const destination = target && {
+		engine: target.engine,
+		id: target.id,
+		address: h.address,
+		port: h.port,
+		user: h.user,
+		sudo: !!target.sudo,
+	};
 	try {
-		await invoke("connect", { host: h.id, id, test });
+		await invoke("connect", { host: h.id, id, test, destination });
 	} catch (e) {
 		const [code, endpoint, fp] = String(e).split("|");
 		if (code !== "VERIFY") throw e;
@@ -29,13 +56,19 @@ export async function login(h: Host, id: string, test = false) {
 			))
 		)
 			throw Error("Conexión cancelada");
-		await invoke("connect", { host: h.id, id, test, accept: fp });
+		await invoke("connect", { host: h.id, id, test, destination, accept: fp });
 	}
 }
 import { Appearance, family, type Look } from "./Appearance";
 import { ServerMark } from "./Desktop";
 import {
 	Activity,
+	Maximize2,
+	Minimize2,
+	LockKeyhole,
+	Boxes,
+	PanelsTopLeft,
+	LayoutDashboard,
 	Braces,
 	Palette,
 	Search,
@@ -64,6 +97,8 @@ const stages = [
 const icons = [Plug, ShieldCheck, Monitor, SquareTerminal];
 const panels = [
 	["Sesión", Activity],
+	["Contenedores", Boxes],
+	["tmux y screen", PanelsTopLeft],
 	["Snippets", Braces],
 	["Historial", Clock3],
 	["Apariencia", Palette],
@@ -72,6 +107,15 @@ type Props = {
 	tab: Tab;
 	settings: Settings;
 	active: boolean;
+	box?: Rect;
+	dropTarget?: boolean;
+	pane?: number;
+	overview?: () => void;
+	maximize?: () => void;
+	activate?: () => void;
+	openDestination?: (destination: Destination) => void;
+	directoryChanged?: (cwd: string) => void;
+	followChanged?: (follow: boolean) => void;
 	end: (e: string) => void;
 	look: Look;
 	host: Host;
@@ -95,6 +139,14 @@ export function Console({
 	tab,
 	settings,
 	active,
+	box, dropTarget,
+	pane = 0,
+	overview,
+	maximize,
+	activate,
+	openDestination,
+	directoryChanged,
+	followChanged,
 	end,
 	look,
 	host,
@@ -114,7 +166,7 @@ export function Console({
 	const [stage, Stage] = useState(0),
 		[error, ErrorText] = useState(""),
 		[logs, Logs] = useState(false),
-		[panel, Panel] = useState("Snippets"),
+		[singlePanel, setSinglePanel] = useState("Snippets"),
 		[search, SearchOpen] = useState(false),
 		[q, Q] = useState(""),
 		[started, Start] = useState(0),
@@ -123,42 +175,60 @@ export function Console({
 		[miss, Miss] = useState(false);
 	const { palette: p, pref } = look;
 	const [menu, Menu] = useState<{ x: number; y: number }>();
+	const [panePanel, setPanePanel] = useState("");
+	const [focused, setFocused] = useState(false);
+	const [large, setLarge] = useState(false);
+	const panel = pane ? panePanel : focused ? "" : singlePanel;
+	const selectPanel = (name: string) => {
+		if (!name) setLarge(false);
+		if (pane) setPanePanel(name);
+		else {
+			if (name) setFocused(false);
+			setSinglePanel(name);
+		}
+	};
 	const [endedAt, EndedAt] = useState(0),
 		[review, Review] = useState(false),
-		[autoReconnect, SetAutoReconnect] = useState(() => {
-			try {
-				return localStorage.getItem("astro.auto_reconnect") === "1";
-			} catch {
-				return false;
-			}
-		}),
 		[countdown, SetCountdown] = useState<number | null>(null);
+	const retryRef = useRef(retry);
+	retryRef.current = retry;
+	const [sudoDocker, setSudoDocker] = useState(false);
 	const dismissMenu = useCallback(() => Menu(undefined), []);
 	const env = classifyEnv(host);
 	useEffect(() => {
-		if (!active) Menu(undefined);
+		if (!active) {
+			Menu(undefined);
+			setLarge(false);
+		}
 	}, [active]);
 	const summary = Boolean(started && tab.closed && !review);
 	const ready = started > 0 && !tab.closed;
 	useEffect(() => {
-		if (!autoReconnect || !started || !tab.closed || !error) {
+		if (
+			!tab.closed ||
+			!error ||
+			(!started && !tab.attempt) ||
+			/clave cambiada|huella|modificada|autenticación|rechazad|cancelada|terminó con código|inválido|destino SSH cambió|servidor desconocido|identidad ausente/i.test(
+				error,
+			)
+		) {
 			SetCountdown(null);
 			return;
 		}
-		SetCountdown(3);
-		let remaining = 3;
+		let remaining = started ? 3 : Math.min(30, 3 * 2 ** (tab.attempt ?? 0));
+		SetCountdown(remaining);
 		const timer = setInterval(() => {
 			remaining -= 1;
 			if (remaining <= 0) {
 				clearInterval(timer);
 				SetCountdown(null);
-				retry();
+				retryRef.current();
 			} else {
 				SetCountdown(remaining);
 			}
 		}, 1000);
 		return () => clearInterval(timer);
-	}, [autoReconnect, started, tab.closed, error, retry]);
+	}, [started, tab.closed, tab.attempt, error]);
 	useEffect(() => {
 		if (!ready || !active) return;
 		const tick = () => Duration(Math.floor((Date.now() - started) / 1000));
@@ -171,7 +241,9 @@ export function Console({
 		const { id, h } = tab;
 		const term = new Terminal({
 			cursorBlink: true,
-			lineHeight: 1.19,
+			lineHeight: 1.24,
+			fontWeight: 400,
+			fontWeightBold: 600,
 			scrollback: settings.lines,
 			fontSize: settings.font,
 			fontFamily: family(pref.font),
@@ -184,6 +256,15 @@ export function Console({
 		term.loadAddon(fit);
 		term.loadAddon(find);
 		term.open(ref.current!);
+		let folderTimer: ReturnType<typeof setTimeout> | undefined;
+		const osc = term.parser?.registerOscHandler(7, (data) => {
+			const cwd = directory(data, h.address);
+			if (cwd && directoryChanged) {
+				clearTimeout(folderTimer);
+				folderTimer = setTimeout(() => directoryChanged(cwd), 120);
+			}
+			return true;
+		});
 		let alive = true,
 			connected = false,
 			ended = false;
@@ -224,7 +305,7 @@ export function Console({
 			EndedAt(Date.now());
 			Menu(undefined);
 			SearchOpen(false);
-			Panel("");
+			selectPanel("");
 			ErrorText(message || "");
 			end(message || "");
 		}
@@ -240,7 +321,7 @@ export function Console({
 		Promise.all(listeners)
 			.then(async () => {
 				if (!alive) return;
-				await login(h, id);
+				await login(h, id, false, tab.destination);
 				if (ended) return;
 				if (!alive) {
 					run(send(id));
@@ -256,6 +337,8 @@ export function Console({
 			.catch((e) => finish(String(e)));
 		return () => {
 			alive = false;
+			clearTimeout(folderTimer);
+			osc?.dispose();
 			obs.disconnect();
 			for (const l of listeners) l.then((f) => f()).catch(report);
 			instance.current = null;
@@ -288,6 +371,9 @@ export function Console({
 	const address = tab.h.user + "@" + tab.h.address + ":" + tab.h.port;
 	const style = {
 		"--paper": p.background,
+		"--sky": p.blue,
+		"--violet": p.magenta,
+		"--amber": p.yellow,
 		"--ink": p.foreground,
 		"--accent": p.light ? p.blue : p.green,
 		colorScheme: p.light ? "light" : "dark",
@@ -296,6 +382,18 @@ export function Console({
 	return (
 		<section
 			className="console studio"
+			data-deck-id={tab.id}
+			data-drop={dropTarget}
+			data-pane={pane}
+			data-large={large && !!panel && active && ready}
+			data-current={active}
+			data-focus={focused && !pane}
+			onPointerDownCapture={() => {
+				if (pane && !active) activate?.();
+			}}
+			onFocusCapture={() => {
+				if (pane && !active) activate?.();
+			}}
 			onContextMenuCapture={(e) => {
 				if (!(e.target as Element).closest(".screenpane")) return;
 				if (
@@ -310,8 +408,25 @@ export function Console({
 				SearchOpen(false);
 				Menu({ x: e.clientX, y: e.clientY });
 			}}
-			style={{ ...style, display: active ? "flex" : "none" }}
+			style={{ ...style, ...bounds(large && panel && active && ready ? undefined : box), display: active || pane ? "flex" : "none" }}
 		>
+			{pane > 0 && (
+				<button
+					type="button"
+					className="paneTitle"
+					title="Arrastra para intercambiar · Doble clic para ampliar"
+					onDoubleClick={maximize}
+					onClick={() => instance.current?.term.focus()}
+				>
+					<GripHorizontal size={15} />
+					<span className="truncate">
+						{pane}. {tabName(tab)} · {address}
+					</span>
+					{env.kind !== "none" && (
+						<strong style={{ color: env.color }}>{env.label}</strong>
+					)}
+				</button>
+			)}
 			{menu && instance.current && active && (
 				<TerminalMenu
 					pos={menu}
@@ -319,13 +434,14 @@ export function Console({
 					ready={ready}
 					dismiss={dismissMenu}
 					search={() => SearchOpen(true)}
-					panel={Panel}
+					panel={selectPanel}
 					files={files}
 					retry={retry}
 				/>
 			)}
 			{summary && (
 				<SessionSummary
+					countdown={countdown}
 					host={host}
 					address={address}
 					duration={runtime}
@@ -342,7 +458,7 @@ export function Console({
 						<div className="sessionrow">
 							<ServerMark host={host} />
 							<div className="grow">
-								<strong>{tab.h.name}</strong>
+								<strong>{tabName(tab)}</strong>
 								<small>SSH · {address}</small>
 							</div>
 							<button type="button" onClick={() => Logs(!logs)}>
@@ -382,6 +498,7 @@ export function Console({
 							</button>
 						</div>
 						{error && <div className="sessionerror">{error}</div>}
+						{countdown !== null && <small>Reconectando en {countdown} s</small>}
 						{logs && (
 							<ol>
 								{stages.slice(0, stage + 1).map((s, i) => (
@@ -399,6 +516,38 @@ export function Console({
 				style={{ visibility: started && !summary ? "visible" : "hidden" }}
 			>
 				<div className="screenpane">
+					{!pane && (
+						<div className="terminalHead sessionrow">
+							<SquareTerminal />
+							<b className="truncate">{tabName(tab)}</b>
+							<small className="truncate">
+								{tab.cwd && !tab.destination ? tab.cwd : host.os}
+							</small>
+							<span className="grow" />
+							<button
+								type="button"
+								title="Buscar · Ctrl + Shift + F"
+								onClick={() => SearchOpen(!search)}
+							>
+								<Search />
+							</button>
+							<button
+								type="button"
+								title={ready ? "Archivos SFTP" : "SFTP no disponible"}
+								disabled={!ready}
+								onClick={files}
+							>
+								<FolderOpen /> SFTP
+							</button>
+							<button
+								type="button"
+								title={focused ? "Mostrar herramientas" : "Modo concentración"}
+								onClick={() => setFocused(!focused)}
+							>
+								{focused ? <Minimize2 /> : <Maximize2 />}
+							</button>
+						</div>
+					)}
 					<div ref={ref} className="emulator" />
 					{search && (
 						<div className="termfind sessionrow">
@@ -444,41 +593,55 @@ export function Console({
 				</div>
 				{panel && (
 					<div className="sessionpanel" data-panel={panel}>
-						<div className="sessionrow paneltabs">
-							{panels.map(([name, Icon]) => (
-								<button
-									key={name}
-									type="button"
-									title={name}
-									aria-pressed={panel === name}
-									onClick={() => Panel(name)}
-								>
-									<Icon />
+						<div className="panelHeading sessionrow">
+							<strong className="grow">{panel}</strong>
+							<button
+								type="button"
+								title={large ? "Restaurar panel" : "Ampliar panel"}
+								aria-pressed={large}
+								onClick={() => setLarge(!large)}
+							>
+								{large ? <Minimize2 /> : <Maximize2 />}
+							</button>
+							{panel === "Snippets" && (
+								<button type="button" onClick={create}>
+									<Plus />
+									Nuevo
 								</button>
-							))}
-							<span className="grow" />
+							)}
 							<button
 								type="button"
 								title="Ocultar panel"
-								onClick={() => Panel("")}
+								onClick={() => selectPanel("")}
 							>
 								<X />
 							</button>
 						</div>
 						<div className="panelcontent" key={panel}>
-							<div className="sessionrow">
-								<strong className="grow">{panel}</strong>
-								{panel === "Snippets" && (
-									<button type="button" onClick={create}>
-										<Plus />
-										Nuevo
-									</button>
-								)}
-							</div>
 							{panel === "Apariencia" && <Appearance look={look} />}
+							{panel === "Contenedores" &&
+								(ready && active && openDestination ? (
+									<Containers
+										key={String(sudoDocker)}
+										id={tab.id}
+										open={openDestination}
+										sudo={sudoDocker}
+										changeSudo={setSudoDocker}
+									/>
+								) : (
+									<small>
+										Activa la sesión para consultar los contenedores.
+									</small>
+								))}
+							{panel === "tmux y screen" &&
+								(ready && active && openDestination ? (
+									<Sessions id={tab.id} open={openDestination} />
+								) : (
+									<small>Activa la sesión para consultar tmux y screen.</small>
+								))}
 							{panel === "Sesión" && (
 								<>
-									<div className="sessionrow">
+									<div className="sessionrow hostIdentity">
 										<ServerMark host={host} />
 										<b className="grow">{tab.h.name}</b>
 										{env.kind !== "none" && (
@@ -496,36 +659,71 @@ export function Console({
 											</span>
 										)}
 									</div>
-									{[
-										["Servidor", tab.h.address],
-										["Usuario", tab.h.user],
-										["Puerto SSH", tab.h.port],
-										["Sistema", host.os || "Sin identificar"],
-										["Duración", runtime],
-										["Dimensiones", size],
-									].map(([label, v]) => (
-										<div key={label} className="sessionrow datum">
-											<small className="grow">{label}</small>
-											{v}
-										</div>
-									))}
-									<label className="sessionrow" style={{ gap: 8 }}>
-										<input
-											type="checkbox"
-											checked={autoReconnect}
-											onChange={(e) => {
-												const next = e.target.checked;
-												SetAutoReconnect(next);
-												try {
-													localStorage.setItem(
-														"astro.auto_reconnect",
-														next ? "1" : "0",
-													);
-												} catch {}
-											}}
-										/>
-										<small>Reconectar automáticamente al caer</small>
-									</label>
+									{ready && active && <MonitorPanel id={tab.id} />}
+									{tab.destination ? (
+										<small>
+											{tab.destination.label} · SFTP y las métricas corresponden
+											al servidor SSH original.
+										</small>
+									) : (
+										<label className="sessionrow">
+											<input
+												type="checkbox"
+												disabled={!ready}
+												checked={!!tab.follow}
+												onChange={(e) => followChanged?.(e.target.checked)}
+											/>
+											Seguir directorio en SFTP
+										</label>
+									)}
+									{tab.follow && (
+										<small>
+											{tab.cwd ||
+												"Esperando el directorio de la terminal (OSC 7)…"}
+										</small>
+									)}
+									{ready && tab.follow && !tab.cwd && (
+										<button
+											type="button"
+											onClick={() =>
+												run(
+													(async () => {
+														if (
+															await decide(
+																"Activar en Bash 5.1 o superior",
+																"Comprueba que estás en el prompt de Bash del servidor original. Se añadirá un aviso de directorio a PROMPT_COMMAND durante esta sesión, sin modificar archivos.\n\n" +
+																	bashIntegration,
+																"Activar",
+																"command",
+															)
+														)
+															await send(tab.id, bashIntegration + "\r");
+													})(),
+												)
+											}
+										>
+											Activar avisos en Bash
+										</button>
+									)}
+									<div className="hostFacts">
+										{[
+											["Servidor", tab.h.address],
+											["Usuario", tab.h.user],
+											["Puerto SSH", tab.h.port],
+											["Sistema", host.os || "Sin identificar"],
+											["Duración", runtime],
+											["Dimensiones", size],
+										].map(([label, v]) => (
+											<div key={label} className="sessionrow datum">
+												<small className="grow">{label}</small>
+												{v}
+											</div>
+										))}
+									</div>
+									<div className="autoStatus">
+										<RotateCw />
+										Reconexión automática activa
+									</div>
 									<button
 										type="button"
 										disabled={!ready}
@@ -560,7 +758,7 @@ export function Console({
 							{panel === "Snippets" && (
 								<>
 									<small>
-										{ready ? "Ejecutar en " + tab.h.name : "Sesión cerrada"}
+										{ready ? "Ejecutar en " + tabName(tab) : "Sesión cerrada"}
 									</small>
 									{!snippets.length && (
 										<button type="button" onClick={create}>
@@ -592,9 +790,8 @@ export function Console({
 														instance.current?.term.focus();
 														await send(
 															tab.id,
-															cmd
-																.replace(/\r?\n/g, "\r")
-																.replace(/\r+$/, "") + "\r",
+															cmd.replace(/\r?\n/g, "\r").replace(/\r+$/, "") +
+																"\r",
 														);
 													})(),
 												);
@@ -606,6 +803,42 @@ export function Console({
 						</div>
 					</div>
 				)}
+				<div className="toolRail">
+					{overview && (
+						<button
+							type="button"
+							className="overviewTool"
+							title="Todas las máquinas y comandos"
+							onClick={overview}
+						>
+							<LayoutDashboard />
+							<span>Todas</span>
+						</button>
+					)}
+					{panels.map(([name, Icon], i) => (
+						<button
+							type="button"
+							key={name}
+							title={name}
+							aria-pressed={panel === name}
+							onClick={() => selectPanel(panel === name ? "" : name)}
+						>
+							<Icon />
+							<span>
+								{
+									[
+										"Sesión",
+										"Docker / VM",
+										"tmux",
+										"Snippets",
+										"Historial",
+										"Tema",
+									][i]
+								}
+							</span>
+						</button>
+					))}
+				</div>
 			</div>
 			{mobile && ready && !summary && (
 				<TerminalKeys
@@ -616,6 +849,8 @@ export function Console({
 			{started > 0 && !summary && (
 				<div className="sessionrow statusline">
 					<span className={ready ? "lit" : ""}>●</span>
+					<LockKeyhole />
+					<b>SSH</b>
 					{env.kind !== "none" && (
 						<small
 							style={{
@@ -627,15 +862,16 @@ export function Console({
 							{env.label}
 						</small>
 					)}
-					<span className="truncate">{address}</span>
+					<span className="truncate">
+						{tab.destination && tab.destination.label + " · "}
+						{address}
+					</span>
 					<small>{runtime}</small>
 					<span className="grow" />
 					{tab.closed ? (
 						<>
 							{countdown !== null && (
-								<button type="button" onClick={() => SetAutoReconnect(false)}>
-									Reconectando en {countdown}s · Cancelar
-								</button>
+								<small>Reconectando en {countdown} s</small>
 							)}
 							<button
 								type="button"
@@ -654,33 +890,26 @@ export function Console({
 					) : (
 						<small>{size}</small>
 					)}
-					<button
-						type="button"
-						title="Buscar · Ctrl + Shift + F"
-						onClick={() => SearchOpen(!search)}
-					>
-						<Search />
-					</button>
-					<button
-						type="button"
-						disabled={!ready}
-						title="Archivos SFTP"
-						onClick={files}
-					>
-						<FolderOpen />
-					</button>
-					{panels.map(([name, Icon]) => (
-						<button
-							key={name}
-							type="button"
-							title={name}
-							aria-pressed={panel === name}
-							onClick={() => Panel(panel === name ? "" : name)}
-						>
-							<Icon />
-							{name === "Apariencia" && p.name}
-						</button>
-					))}
+					{pane > 0 && (
+						<>
+							<button
+								type="button"
+								title="Buscar · Ctrl + Shift + F"
+								onClick={() => SearchOpen(!search)}
+							>
+								<Search />
+							</button>
+							<button
+								type="button"
+								title="Archivos SFTP"
+								disabled={!ready}
+								onClick={files}
+							>
+								<FolderOpen />
+							</button>
+						</>
+					)}
+					<small className="themeName">{p.name}</small>
 				</div>
 			)}
 		</section>

@@ -50,6 +50,8 @@ import {
 	type Snapshot,
 	type Host,
 	type Tab,
+	type Destination,
+	tabName,
 	type Snippet,
 	fresh,
 	match,
@@ -71,6 +73,11 @@ import {
 import { Modal, HostForm, Backups } from "./Forms";
 import { CommandPalette } from "./CommandPalette";
 import { Console, login } from "./Terminal";
+import { useDeck, useSplits } from "./useDeck";
+import { isTerminal } from "./model";
+import { rotation } from "./deck";
+import { MosaicBar, panes } from "./Mosaic";
+import { CsvImport } from "./CsvImport";
 const Explorer = lazy(() =>
 	import("./Explorer").then((m) => ({ default: m.Explorer })),
 );
@@ -119,12 +126,24 @@ function App() {
 		[host, H] = useState<Host>(),
 		[identity, I] = useState<Identity>(),
 		[snippet, U] = useState<Snippet>(),
-		[tabs, T] = useState<Tab[]>([]),
+		[rawTabs, T] = useState<Tab[]>([]),
 		[active, A] = useState(""),
 		[explore, Explore] = useState(false);
+	const deck = useDeck(rawTabs);
+	const {tabs,mosaic,setMosaic,layout,setLayout} = deck;
 	const updates = useUpdates(tabs.length > 0 || !snapshot);
 	const [editorIdentity, SetEditorIdentity] = useState<string>();
 	const [ready, Ready] = useState<string[]>([]);
+	const [overview, setOverview] = useState(false);
+	const terminals = tabs.filter(isTerminal);
+	const [fileTarget, setFileTarget] = useState<string>();
+	const visibleTabs = page === "Terminal" && !narrow ? panes(tabs, active) : [];
+	const tiled = mosaic && visibleTabs.length > 1;
+	const splits = useSplits(deck, tiled ? visibleTabs.length : 0, tiled && !overview && !!snapshot);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: leaving the page or selecting another tab exits the fleet view.
+	useEffect(() => {
+		setOverview(false);
+	}, [page, active]);
 	const [picked, Pick] = useState<Picked>(),
 		[mode, ModeSet] = useState<Mode>("save"),
 		[choosing, Choosing] = useState(false),
@@ -196,6 +215,7 @@ function App() {
 		return v;
 	}
 	function go(p: string) {
+		if (p !== "SFTP") setFileTarget(undefined);
 		if (narrow) {
 			Side(false);
 			showNav(false);
@@ -233,7 +253,9 @@ function App() {
 			}
 		};
 		const sync = (e: Event) => {
-			Ready((old) => [...old, (e as CustomEvent<string>).detail]);
+			const id = (e as CustomEvent<string>).detail;
+			Ready((old) => [...old, id]);
+			T(old => old.map(t => t.id === id && t.attempt ? { ...t, attempt: 0 } : t));
 			run(refresh());
 		};
 		window.addEventListener("connected", sync);
@@ -320,6 +342,37 @@ function App() {
 			</button>
 		</div>
 	);
+	useEffect(() => {
+		function shortcut(e: KeyboardEvent) {
+			if (!e.ctrlKey || e.altKey || e.metaKey || !tabs.length || !snapshot) return;
+			const k = e.key.toLowerCase();
+			const cycle = k === "tab";
+			const direct = !e.shiftKey && /^[1-9]$/.test(k);
+			const toggle = e.shiftKey && k === "m" && page === "Terminal";
+			const closing = !e.shiftKey && k === "w";
+			if (!cycle && !direct && !toggle && !closing) return;
+			e.preventDefault();
+			e.stopPropagation();
+			if (paletteOpen || document.querySelector('.modal,.editor,[role="dialog"],[role="alertdialog"]')) return;
+			if (closing) {
+				if (e.repeat || overview) return;
+				if (e.target instanceof HTMLElement && e.target.closest('input,textarea:not(.xterm-helper-textarea),[contenteditable=true]')) return;
+				const t = tabs.find(x => x.id === active);
+				if (t && (t.kind ?? "Terminal") === page && (page !== "SFTP" || !document.querySelector(".sftpEditHead"))) close(t);
+				return;
+			}
+			if (toggle) {
+				if (!e.repeat) { setOverview(false); setMosaic(!mosaic); }
+				return;
+			}
+			const list = rotation(tabs, cycle && mosaic && !narrow && !overview, splits.mode);
+			const i = list.findIndex(t => t.id === active);
+			const next = list[direct ? Number(k)-1 : (i + (e.shiftKey ? -1 : 1) + list.length) % list.length];
+			if (next) { A(next.id); setOverview(false); go(next.kind ?? "Terminal"); }
+		}
+		window.addEventListener("keydown", shortcut, true);
+		return () => window.removeEventListener("keydown", shortcut, true);
+	});
 	if (!snapshot)
 		return (
 			<main>
@@ -349,10 +402,10 @@ function App() {
 	};
 	const put = (h: Host) =>
 		save({ hosts: [...hosts.filter((x) => x.id !== h.id), h] });
-	function connect(h: Host, workspace = "Terminal") {
+	function connect(h: Host, workspace = "Terminal", destination?: Destination) {
 		const id = crypto.randomUUID();
-		const kind = workspace === "SFTP" ? "SFTP" : "Terminal";
-		T((old) => [...old, { id, h, kind }]);
+		const kind = workspace === "SFTP" || workspace === "Túneles" ? workspace : "Terminal";
+		T((old) => [...old, { id, h, kind, destination }]);
 		A(id);
 		go(kind);
 	}
@@ -361,9 +414,11 @@ function App() {
 		Ready((old) => old.filter((id) => id !== t.id));
 		T((old) => old.filter((x) => x.id !== t.id));
 		if (t.id === active) {
-			const other = tabs.find((x) => x.id !== t.id);
+			const index = tabs.indexOf(t);
+			const other = tabs[index+1] ?? tabs[index-1];
 			A(other?.id || "");
 			if (!other) go("Servidores");
+			else if (page === "Terminal" || page === "SFTP" || page === "Túneles") go(other.kind ?? "Terminal");
 		}
 	}
 	async function groupEdit(prev?: string) {
@@ -736,7 +791,7 @@ function App() {
 			</div>
 		</section>
 	);
-	const sessionPicker = (page === "SFTP" || page === "Túneles") &&
+	const sessionPicker = (page === "SFTP" || (page === "Túneles" && !hosts.length)) &&
 		!live.length && (
 			<div className="sessionPicker">
 				<span className="glyph">
@@ -874,14 +929,14 @@ function App() {
 					"Ver pestaña",
 					() => {
 						A(tab.id);
-						go("Terminal");
+						go(tab.kind ?? "Terminal");
 					},
 					TerminalSquare,
 				],
 				[
 					tab.closed ? "Reconectar" : "Nueva sesión",
 					() => {
-						if (h) connect(h);
+						if (h) connect(h, tab.kind);
 					},
 					Play,
 					!h,
@@ -961,10 +1016,10 @@ function App() {
 				["SFTP", () => go("SFTP"), FolderOpen],
 				...tabs.map(
 					(t): Action => [
-						t.h.name,
+						tabName(t),
 						() => {
 							A(t.id);
-							go("Terminal");
+							go(t.kind ?? "Terminal");
 						},
 						TerminalSquare,
 					],
@@ -1056,6 +1111,7 @@ function App() {
 	const log = history.filter((v) => match(q, v.host, v.event));
 	return (
 		<div
+			{...deck.props}
 			role="application"
 			aria-label="AstroSSH"
 			onContextMenu={context}
@@ -1066,6 +1122,7 @@ function App() {
 			{updates.toast}
 			{banner}
 			<WindowBar
+				dropTarget={deck.over}
 				tabs={tabs}
 				active={active}
 				page={page}
@@ -1199,7 +1256,7 @@ function App() {
 														[
 															"Servidores",
 															"Servidores",
-															cur ? "Terminal" : "Servidores",
+															cur ? cur.kind ?? "Terminal" : "Servidores",
 															"Historial",
 														][i],
 													);
@@ -1414,6 +1471,10 @@ function App() {
 								</div>
 								<div hidden={settingsTab !== "Copias e importación"}>
 									<Backups d={d} refresh={() => run(refresh())} />
+									<CsvImport existing={hosts} save={incoming => save({
+										hosts: [...hosts, ...incoming],
+										groups: [...new Set([...d.groups, ...incoming.map(h => h.group).filter(Boolean)])],
+									})} />
 								</div>
 								<div className="panel stack" hidden={settingsTab !== "Huellas SSH"}>
 									<div className="row">
@@ -1521,8 +1582,11 @@ function App() {
 							</div>
 						)}
 						{sessionPicker}
-						<div hidden={page !== "Túneles" || !live.length}>
-							<Tunnels tab={cur} tabs={live} />
+						<div hidden={page !== "Túneles" || (!live.length && !hosts.length)}>
+							<Tunnels tab={tabs.find(t => t.id === active && !t.closed) ?? cur} tabs={live}
+								retained={tabs.filter(t=>t.interrupted || (!t.closed && !ready.includes(t.id)))}
+								hosts={hosts} pending={tabs.filter(t => !t.closed && !ready.includes(t.id))}
+								onConnect={h => connect(h, "Túneles")} />
 						</div>
 						{explore && (
 							<div
@@ -1533,6 +1597,8 @@ function App() {
 							>
 								<Suspense fallback="Cargando explorador…">
 									<Explorer
+										visible={page === "SFTP"}
+										target={fileTarget}
 										tabs={live}
 										hosts={hosts}
 										limit={settings.parallel}
@@ -1545,11 +1611,41 @@ function App() {
 							</div>
 						)}
 					</main>
-					{tabs.map((t) => (
+					{page === "Terminal" && terminals.length > 0 && (
+						<MosaicBar tabs={visibleTabs} ready={ready} tiled={tiled}
+							allTabs={terminals} overview={overview} showOverview={setOverview}
+							resetSizes={splits.reset} layout={layout} setLayout={setLayout} visit={id => {A(id); setOverview(false);}}
+							toggle={() => setMosaic(!mosaic)} />
+					)}
+					<div ref={splits.ref} className={tiled ? "terminalDeck tiled" : "terminalDeck"}
+						data-layout={layout} data-count={visibleTabs.length}
+						style={{ display: page === "Terminal" && !overview ? undefined : "none" }}>
+					{splits.handles}
+					{rawTabs.map((t) => (
 						<Console
+							box={splits.boxes[visibleTabs.indexOf(t)]}
+							dropTarget={deck.over === t.id}
 							key={t.id}
-							active={t.id === active && page === "Terminal"}
+							overview={() => setOverview(true)}
+							maximize={() => { A(t.id); setMosaic(false); }}
+							pane={tiled ? visibleTabs.indexOf(t) + 1 : 0}
+							activate={() => A(t.id)}
+							active={t.id === active && page === "Terminal" && !overview}
 							tab={t}
+							openDestination={(destination) => {
+								const existing = tabs.find(x => !x.closed && x.h.id === t.h.id &&
+									x.h.address === t.h.address && x.h.port === t.h.port && x.h.user === t.h.user &&
+									x.destination?.engine === destination.engine && x.destination.id === destination.id &&
+									!!x.destination.sudo === !!destination.sudo);
+								if (existing) {
+									A(existing.id);
+									go("Terminal");
+								} else connect(t.h, "Terminal", destination);
+							}}
+							directoryChanged={(cwd) => T(old => old.map(x =>
+								x.id === t.id && x.cwd !== cwd ? { ...x, cwd } : x))}
+							followChanged={(follow) => T(old => old.map(x =>
+								x.id === t.id ? { ...x, follow } : x))}
 							look={look}
 							host={{
 								...t.h,
@@ -1557,7 +1653,7 @@ function App() {
 							}}
 							history={history}
 							snippets={snippets}
-							files={() => go("SFTP")}
+							files={() => { A(t.id); setFileTarget(t.id); go("SFTP"); }}
 							close={() => close(t)}
 							create={() =>
 								U({
@@ -1568,20 +1664,26 @@ function App() {
 								})
 							}
 							retry={() => {
-								close(t);
-								connect(hosts.find((h) => h.id === t.h.id) ?? t.h);
+								const next = crypto.randomUUID();
+								const attempt = (t.attempt ?? 0) + 1;
+								T(old => old.map(x => x.id === t.id ? {
+									id: next, h: t.h, kind: t.kind, destination: t.destination, attempt, follow: t.follow,
+									tunnelOwner: t.tunnelOwner ?? t.id,
+								} : x));
+								A(old => old === t.id ? next : old);
 							}}
 							settings={settings}
 							end={(e) => {
 								Ready((old) => old.filter((id) => id !== t.id));
 								T((old) =>
-									old.map((x) => (x.id === t.id ? { ...x, closed: true } : x)),
+									old.map((x) => (x.id === t.id ? { ...x, closed: true, interrupted: !!e } : x)),
 								);
 								if (e && !document.querySelector(".insession")) report(e);
 								run(refresh());
 							}}
 						/>
 					))}
+					</div>
 				</div>
 				{showDetails && sel && (
 					<aside className="inspector stack details">

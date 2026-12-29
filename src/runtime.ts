@@ -1,7 +1,16 @@
 import { useEffect, useState } from "react";
 export { invoke, isTauri } from "@tauri-apps/api/core";
 export { listen } from "@tauri-apps/api/event";
-export const mobile = /Android/i.test(navigator.userAgent);
+export function isMobileClient(agent: string, touchPoints: number) {
+	return (
+		/Android|iPhone|iPad|iPod/i.test(agent) ||
+		(/Macintosh/i.test(agent) && touchPoints > 1)
+	);
+}
+export const mobile = isMobileClient(
+	navigator.userAgent,
+	navigator.maxTouchPoints,
+);
 export const NARROW_QUERY = "(max-width: 820px)";
 declare global {
 	interface Window {
@@ -16,7 +25,10 @@ export function isNarrowViewport() {
 export function useNarrow() {
 	const [narrow, setNarrow] = useState(isNarrowViewport);
 	useEffect(() => {
-		if (typeof window === "undefined" || typeof window.matchMedia !== "function")
+		if (
+			typeof window === "undefined" ||
+			typeof window.matchMedia !== "function"
+		)
 			return;
 		const mq = window.matchMedia(NARROW_QUERY);
 		const update = () => setNarrow(mq.matches);

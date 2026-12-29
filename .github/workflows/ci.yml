@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -57,3 +58,39 @@ jobs:
           workspaces: src-tauri
       - run: cargo test --manifest-path src-tauri/Cargo.toml --lib
       - run: cargo build --manifest-path src-tauri/Cargo.toml --bin astrossh
+
+  apple:
+    name: Apple · macOS e iOS sin publicación
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository (SHA-256)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --locked --all-targets
+      - run: cargo build --manifest-path src-tauri/Cargo.toml --locked --bins --target aarch64-apple-darwin --target x86_64-apple-darwin
+      - run: bun run tauri ios init --ci
+      - run: cargo build --manifest-path src-tauri/Cargo.toml --locked --lib --features tauri/custom-protocol --target aarch64-apple-ios
+      - name: Comprobar el puente nativo de Archivos
+        run: |
+          nm -gU src-tauri/target/aarch64-apple-ios/debug/libferrocore.a > "$RUNNER_TEMP/ios-symbols.txt"
+          grep -q ' _astro_document$' "$RUNNER_TEMP/ios-symbols.txt"
+          grep -q ' _astro_open_url$' "$RUNNER_TEMP/ios-symbols.txt"

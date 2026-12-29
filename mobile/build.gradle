@@ -8,20 +8,22 @@ buildscript {
 apply plugin:'com.android.application'
 apply plugin:'org.jetbrains.kotlin.android'
 def generated='../src-tauri/gen/android/app/src/main'
+def androidConfig = new groovy.json.JsonSlurper().parse(file('../src-tauri/tauri.android.conf.json')).bundle.android
+def appVersion = file('../VERSION').getText('UTF-8').trim()
 android {
- namespace 'app.ferrosh.mobile'
+ namespace 'com.josprox.astrossh'
  compileSdk 36
  defaultConfig {
   applicationId 'com.josprox.astrossh'
-  minSdk 28
+  minSdk androidConfig.minSdkVersion
   targetSdk 36
-  versionCode 4
-  versionName '0.4.0-preview'
+  versionCode androidConfig.versionCode
+  versionName appVersion
  }
  sourceSets {
   main {
    manifest.srcFile 'AndroidManifest.xml'
-   java.srcDirs=["${generated}/java"]
+   java.srcDirs=["${generated}/java/com/josprox/astrossh"]
    res.srcDirs=['res']
    jniLibs.srcDirs=['build/native']
   }

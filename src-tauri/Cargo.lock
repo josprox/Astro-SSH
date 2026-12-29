@@ -1562,11 +1562,12 @@ dependencies = [
 
 [[package]]
 name = "ferrosh"
-version = "0.3.4"
+version = "0.3.5"
 dependencies = [
  "aes-gcm 0.10.3",
  "anyhow",
  "argon2 0.5.3",
+ "cc",
  "clap",
  "clap_complete",
  "jni",
@@ -1583,6 +1584,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-updater",
+ "tempfile",
  "tokio",
  "uuid",
  "zeroize",

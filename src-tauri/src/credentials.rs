@@ -53,11 +53,15 @@ pub fn inspect(pem: &str) -> Result<(&'static str, bool)> {
 }
 #[tauri::command]
 pub async fn pick_key(selection: tauri::State<'_, Selection>) -> Reply<Option<serde_json::Value>> {
-    let Some(handle) = rfd::AsyncFileDialog::new()
+    #[cfg(target_os = "ios")]
+    let selection_result = tokio::task::spawn_blocking(|| rfd::Document::pick(false, 65536))
+        .await.map_err(crate::err)?.map_err(crate::err)?;
+    #[cfg(not(target_os = "ios"))]
+    let selection_result = rfd::AsyncFileDialog::new()
         .set_title("Seleccionar clave privada SSH")
         .pick_file()
-        .await
-    else {
+        .await;
+    let Some(handle) = selection_result else {
         return Ok(None);
     };
     let (token, text, info) = tokio::task::spawn_blocking(move || {

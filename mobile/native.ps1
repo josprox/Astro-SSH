@@ -12,12 +12,12 @@ foreach($arch in "x86_64","aarch64"){
  Set-Item "env:CARGO_TARGET_$($key.ToUpper())_RUSTFLAGS" "-C link-arg=-Wl,-z,max-page-size=16384"
 }
 $env:TAURI_ANDROID_PROJECT_PATH=(Resolve-Path "$PSScriptRoot/../src-tauri/gen/android").Path
-$env:WRY_ANDROID_KOTLIN_FILES_OUT_DIR="$env:TAURI_ANDROID_PROJECT_PATH/app/src/main/java/app/ferrosh/mobile"
-$env:WRY_ANDROID_PACKAGE="app.ferrosh.mobile"
+$env:WRY_ANDROID_KOTLIN_FILES_OUT_DIR="$env:TAURI_ANDROID_PROJECT_PATH/app/src/main/java/com/josprox/astrossh"
+$env:WRY_ANDROID_PACKAGE="com.josprox.astrossh"
 $env:WRY_ANDROID_LIBRARY="ferrocore"
-$env:TAURI_ANDROID_PACKAGE_UNESCAPED="app.ferrosh.mobile"
-$env:TAURI_ANDROID_PACKAGE_PREFIX="app_ferrosh"
-$env:TAURI_ANDROID_PACKAGE_NAME="mobile"
+$env:TAURI_ANDROID_PACKAGE_UNESCAPED="com.josprox.astrossh"
+$env:TAURI_ANDROID_PACKAGE_PREFIX="com_josprox"
+$env:TAURI_ANDROID_PACKAGE_NAME="astrossh"
 cargo build --features tauri/custom-protocol --manifest-path "$PSScriptRoot/../src-tauri/Cargo.toml" --lib --target x86_64-linux-android --target aarch64-linux-android --profile phone -j 6
 
 
