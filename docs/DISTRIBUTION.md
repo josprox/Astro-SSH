@@ -2,11 +2,11 @@
 
 ## Publicación automática en GitHub
 
-Al subir una etiqueta estable nueva como `v0.3.5`, Actions compila las cinco plataformas y publica la release. Una subida normal a `main` solo ejecuta CI. Usa una etiqueta únicamente cuando quieras publicar el commit. Antes de etiquetar, sincroniza `VERSION` y aumenta el `versionCode` de Android respecto al último APK publicado.
+Al subir una etiqueta estable nueva como `v0.3.6`, Actions compila las cinco plataformas y publica la release. Una subida normal a `main` solo ejecuta CI. Usa una etiqueta únicamente cuando quieras publicar el commit. Antes de etiquetar, sincroniza `VERSION` y aumenta el `versionCode` de Android respecto al último APK publicado.
 
 ```powershell
-git tag v0.3.5
-git push origin v0.3.5
+git tag v0.3.6
+git push origin v0.3.6
 ```
 
 También puedes usar **Build manual distribution** con `create_release=true`, una versión nueva y `release_type=published`. En ese caso el workflow crea la etiqueta antes de compilar. El token interno de Actions evita que esa etiqueta inicie una segunda ejecución. Si una compilación falla, reintenta la misma ejecución. Si cambias el código, usa una versión nueva. Para compilar sin reservar una etiqueta utiliza `create_release=false`.
@@ -27,7 +27,7 @@ Para el envío MSI/EXE de Partner Center activa `store_signing`. Exige un certif
 2. Abre [Actions → Microsoft Store MSIX](https://github.com/josprox/Astro-SSH/actions/workflows/store-msix.yml), selecciona **Run workflow** sobre la rama deseada y espera a que termine el trabajo `bundle`. El workflow usa la versión de `VERSION` y compila para x64 y ARM64 en Windows.
 3. En la ficha MSIX verifica que el nombre de identidad es `JOSPROXMX.AstroSSHDesktop` y que coincide el editor configurado en el manifiesto.
 4. Descarga el artefacto **AstroSSH-Microsoft-Store**, extrae el ZIP y sube el archivo `.msixbundle` a **Paquetes**. No hay que indicar URL, arquitectura neutral ni parámetros silenciosos. Windows selecciona el paquete apropiado. [Microsoft gestiona la firma tras la certificación](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options).
-5. La versión visible en la aplicación es `0.3.5`. Para cumplir la numeración de la Store se suma uno al componente mayor y se reserva el último en cero, de modo que se envía `1.3.5.0`. Mantén esa correspondencia en publicaciones sucesivas.
+5. La versión visible en la aplicación es `0.3.6`. Para cumplir la numeración de la Store se suma uno al componente mayor y se reserva el último en cero, de modo que se envía `1.3.6.0`. Mantén esa correspondencia en publicaciones sucesivas.
 6. En las notas de certificación explica el uso de `runFullTrust` para el cliente nativo de escritorio, las sesiones SSH/SFTP, los túneles y la CLI. El alias de ejecución `astrossh.exe` lo administra Windows. El cliente MSIX abre la biblioteca de actualizaciones de Microsoft Store. Los MSI y EXE de GitHub mantienen su propio canal.
 
 El paquete requiere Windows 10 de escritorio 2004 o posterior con WebView2 Runtime disponible. Antes de publicar, prueba en una instalación limpia con WebView2, valida la CLI y el acceso a los datos e identidades. Para instalar el paquete localmente hace falta una firma de prueba de confianza en ese equipo. No instales ambas ediciones sobre el mismo inventario sin una copia de seguridad.

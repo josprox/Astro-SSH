@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.3.6 · Autenticación SSH, pestañas móviles e icono de Windows
+
+- La CLI usa las llaves asignadas en la aplicación y admite claves PuTTY, OpenSSH y PEM en `connect` y `exec`. La opción `--password` permite solicitar la contraseña en la terminal.
+- En pantallas táctiles se puede deslizar la barra de sesiones sin reordenarlas. La pestaña activa queda visible al cambiar de sesión.
+- El paquete de Microsoft Store incluye iconos sin fondo de Windows en varios tamaños.
+- Android usa el código de versión 7.
+
 ## 0.3.5 · Archivos, sesiones y túneles
 
 - Selector de Archivos en iOS para claves SSH, copias y transferencias SFTP.
