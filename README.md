@@ -105,6 +105,22 @@ astrossh backup export respaldo.fsh --password "clave-segura-123" --include-keys
 astrossh export-ssh-config -o ~/.ssh/config
 ```
 
+### Autenticación desde la terminal
+
+`connect` y `exec` usan la clave asignada al alias en la aplicación. Con `-i` puedes sustituirla para una sesión o conectar sin guardar el servidor.
+
+```bash
+astrossh connect CoolServices
+astrossh connect usuario@servidor:1365 -i ~/private/servidor.ppk
+astrossh connect usuario@servidor --password
+astrossh connect usuario@servidor -i ~/private/id_ed25519 --password
+astrossh exec CoolServices --password uptime
+```
+
+OpenSSH solicita la contraseña en la terminal, incluso para identidades de contraseña guardadas. Con clave y `--password`, prueba primero la clave y pide contraseña si el servidor la requiere o admite como alternativa. Para una PPK cifrada, puedes importarla en la app y asignarla al alias, o pasar su frase por entrada estándar con `--passphrase-stdin` desde un gestor de secretos.
+
+Para las claves del almacén y las PPK, la CLI crea una copia OpenSSH sin cifrar con permisos restringidos al usuario. La elimina al finalizar normalmente. Un cierre forzado podría dejar el archivo en el directorio temporal.
+
 ### Agregar `astrossh` al `PATH`
 
 - **Windows:** el instalador NSIS registra automáticamente `$INSTDIR` en el `PATH` del usuario. Para la versión portable, ejecuta `astrossh.exe install-path` o usa **`Ajustes → General → Instalar comando astrossh en PATH`**.

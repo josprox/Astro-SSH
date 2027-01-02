@@ -17,11 +17,23 @@ if (!$sdk) { throw 'Instala el SDK de Windows 10 u 11 con MakeAppx.' }
 $work = Join-Path $Output ([guid]::NewGuid().ToString())
 $packages = Join-Path $work 'packages'
 New-Item -ItemType Directory -Path $packages -Force | Out-Null
+$makepri = Join-Path $sdk.DirectoryName 'makepri.exe'
+$config = Join-Path (Resolve-Path $work) 'priconfig.xml'
+& $makepri createconfig /cf $config /dq es-ES /o
+if ($LASTEXITCODE) { throw 'No se pudo configurar MakePri.' }
 foreach ($arch in 'x64','arm64') {
     $stage = Join-Path $work $arch
     New-Item -ItemType Directory -Path "$stage/Assets" -Force | Out-Null
     foreach ($icon in 'StoreLogo','Square44x44Logo','Square150x150Logo') {
         Copy-Item -LiteralPath "$root/src-tauri/icons/$icon.png" -Destination "$stage/Assets"
+    }
+    # Windows shell surfaces select unplated resources through resources.pri.
+    $icons = @{32='32x32'; 44='Square44x44Logo'; 64='64x64'; 128='128x128'; 256='128x128@2x'}
+    foreach ($size in $icons.Keys) {
+        foreach ($variant in '', '_altform-unplated', '_altform-lightunplated') {
+            Copy-Item -LiteralPath "$root/src-tauri/icons/$($icons[$size]).png" `
+                -Destination "$stage/Assets/Square44x44Logo.targetsize-$size$variant.png"
+        }
     }
     foreach ($binary in 'ferrosh.exe','astrossh.exe') {
         $file = Get-Item -LiteralPath "$BinaryRoot/$arch/$binary"
@@ -41,6 +53,9 @@ foreach ($arch in 'x64','arm64') {
     $identity.SetAttribute('Version',$storeVersion)
     $identity.SetAttribute('ProcessorArchitecture',$arch)
     $xml.Save((Join-Path (Resolve-Path $stage) 'AppxManifest.xml'))
+    $stagePath = (Resolve-Path $stage).Path
+    & $makepri new /pr $stagePath /cf $config /mn "$stagePath/AppxManifest.xml" /of "$stagePath/resources.pri" /o
+    if ($LASTEXITCODE) { throw "No se pudo indexar el icono de $arch." }
     & $sdk.FullName pack /o /d $stage /p "$packages/AstroSSH-$arch.msix"
 }
 & $sdk.FullName bundle /o /bv $storeVersion /d $packages /p "$Output/AstroSSH-$version.msixbundle"

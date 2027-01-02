@@ -75,7 +75,9 @@ footer,
 .windowtabs {
 	gap: 6px;
 	min-width: 0;
-	overflow: auto;
+	overflow-x: auto;
+	overflow-y: hidden;
+	overscroll-behavior-x: contain;
 	scrollbar-width: none;
 }
 .windowtabs > button,
@@ -805,6 +807,12 @@ footer svg:last-of-type {
 	.sessiontab button:first-child {
 		min-width: 0;
 		max-width: 120px;
+	}
+	.sessiontab button {
+		height: 36px;
+	}
+	.sessiontab button:last-child {
+		min-width: 36px;
 	}
 	.dragspace,
 	.search kbd,

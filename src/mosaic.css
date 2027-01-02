@@ -3,7 +3,11 @@
 	container: deck / size;
 	background: var(--line);
 }
-.shell .sessiontab > button:first-child,
+.shell .sessiontab > button:first-child {
+	cursor: grab;
+	touch-action: pan-x pinch-zoom;
+	user-select: none;
+}
 .shell .studio .paneTitle {
 	cursor: grab;
 	touch-action: none;

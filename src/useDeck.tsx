@@ -73,6 +73,8 @@ export function useDeck(raw: Tab[]) {
 			);
 			const id = target(button);
 			if (!id || !button) return;
+			// A finger swipe on the tab strip belongs to the native scroller.
+			if (e.pointerType === "touch" && button.closest(".windowtabs")) return;
 			drag.current = {
 				id,
 				x: e.clientX,

@@ -86,11 +86,15 @@ enum Commands {
     Connect {
         /// Alias guardado en AstroSSH o destino usuario@host[:puerto]
         target: String,
+        #[command(flatten)]
+        auth: SshAuth,
     },
     /// Ejecuta un comando remoto y devuelve su salida y código de salida
     Exec {
         /// Alias guardado en AstroSSH o destino usuario@host[:puerto]
         target: String,
+        #[command(flatten)]
+        auth: SshAuth,
         /// Comando remoto a ejecutar
         #[arg(required = true, trailing_var_arg = true)]
         cmd: Vec<String>,
@@ -204,7 +208,20 @@ enum Commands {
 }
 
 fn db_path() -> PathBuf {
-    default_data_dir().join("ferrosh.sqlite")
+    let db = default_data_dir().join("ferrosh.sqlite");
+    // Standalone binaries do not receive the Store package's AppData redirection.
+    #[cfg(windows)]
+    if matches!(db.try_exists(), Ok(false)) {
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            let packaged = PathBuf::from(local)
+                .join("Packages/JOSPROXMX.AstroSSHDesktop_hxjahgeqeqsrt")
+                .join("LocalCache/Roaming/com.josprox.astrossh/ferrosh.sqlite");
+            if packaged.is_file() {
+                return packaged;
+            }
+        }
+    }
+    db
 }
 
 fn open_db() -> Result<storage::Db> {
@@ -215,7 +232,21 @@ fn open_db() -> Result<storage::Db> {
     storage::init(rusqlite::Connection::open(p)?)
 }
 
+#[derive(clap::Args, Default)]
+struct SshAuth {
+    /// Archivo privado PuTTY (.ppk), OpenSSH o PEM
+    #[arg(short = 'i', long, visible_alias = "private-key")]
+    identity: Option<PathBuf>,
+    /// Pedir contraseña del servidor, también después de la clave si se requiere
+    #[arg(long)]
+    password: bool,
+    /// Leer una línea de stdin con la frase de acceso de la PPK cifrada
+    #[arg(long, requires = "identity")]
+    passphrase_stdin: bool,
+}
+
 struct Target {
+    identity: Option<storage::Identity>,
     user: String,
     host: String,
     port: u16,
@@ -235,6 +266,12 @@ fn resolve_target(spec: &str) -> Result<Target> {
                     host: h.address.clone(),
                     port: h.port,
                     keepalive: h.keepalive,
+                    identity: if h.identity.is_empty() {
+                        None
+                    } else {
+                        Some(data.identities.iter().find(|i| i.id == h.identity)
+                            .context("Falta la identidad del servidor")?.clone())
+                    },
                 });
             }
         }
@@ -258,6 +295,7 @@ fn resolve_target(spec: &str) -> Result<Target> {
         host,
         port,
         keepalive: 30,
+        identity: None,
     })
 }
 
@@ -566,7 +604,79 @@ fn import_backup_from(file: &Path, password: Option<String>) -> Result<()> {
     Ok(())
 }
 
-fn run_ssh_interactive(target: &str, remote_cmd: Option<&str>) -> Result<i32> {
+// OpenSSH needs a path. Restrict the empty file before writing any key material.
+fn temporary_identity(key: &PrivateKey) -> Result<tempfile::TempPath> {
+    let file = tempfile::NamedTempFile::new()?;
+    #[cfg(windows)]
+    {
+        let sid = Command::new("powershell.exe")
+            .args(["-NoProfile", "-NonInteractive", "-Command",
+                "[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value"])
+            .output()?;
+        let user = std::str::from_utf8(&sid.stdout)?.trim();
+        ensure!(sid.status.success() && user.starts_with("S-1-"), "SID no disponible");
+        let acl = Command::new("icacls.exe").arg(file.path())
+            .args(["/inheritance:r", "/grant:r", &format!("*{user}:F")])
+            .output()?;
+        ensure!(acl.status.success(), "No se pudo proteger la clave temporal");
+    }
+    let pem = key.to_openssh(LineEnding::LF)?;
+    file.as_file().write_all(pem.as_bytes())?;
+    Ok(file.into_temp_path())
+}
+
+fn configure_auth(cmd: &mut Command, auth: &SshAuth, saved: Option<&storage::Identity>)
+    -> Result<Option<tempfile::TempPath>>
+{
+    let mut temporary = None;
+    let mut password_only = false;
+    if let Some(path) = &auth.identity {
+        let raw = Zeroizing::new(fs::read_to_string(path)
+            .with_context(|| format!("No se pudo leer {}", path.display()))?);
+        if raw.starts_with("PuTTY-User-Key-File-") {
+            let mut pass = Zeroizing::new(String::new());
+            if auth.passphrase_stdin {
+                io::stdin().read_line(&mut pass)?;
+            }
+            let phrase = pass.trim_end_matches(['\r', '\n']);
+            ensure!(!credentials::inspect(&raw)?.1 || !phrase.is_empty(),
+                "PPK cifrada. Usa --passphrase-stdin o importa la clave en la aplicación.");
+            let key = decode_secret_key(&raw, (!phrase.is_empty()).then_some(phrase))
+                .context("No se pudo abrir la PPK. Revisa la frase de acceso")?;
+            temporary = Some(temporary_identity(&key)?);
+        } else {
+            ensure!(!auth.passphrase_stdin, "--passphrase-stdin solo admite PPK");
+            cmd.arg("-i").arg(path);
+        }
+    } else if let Some(item) = saved {
+        if item.kind == "password" {
+            password_only = true;
+        } else {
+            let db = open_db()?;
+            let raw = vault::read(&*ferrocore::lock(&db.0)?, &item.id)?;
+            temporary = Some(temporary_identity(&credentials::key(&raw)?)?);
+        }
+    } else {
+        password_only = auth.password;
+    }
+    if let Some(path) = &temporary {
+        cmd.arg("-i").arg(path.as_os_str());
+    }
+    if temporary.is_some() || auth.identity.is_some() {
+        cmd.args(["-o", "IdentitiesOnly=yes", "-o", "PubkeyAuthentication=yes"]);
+    }
+    if password_only || auth.password {
+        cmd.args(["-o", "BatchMode=no", "-o", "PasswordAuthentication=yes",
+            "-o", "KbdInteractiveAuthentication=yes", "-o", if password_only {
+                "PreferredAuthentications=password,keyboard-interactive"
+            } else {
+                "PreferredAuthentications=publickey,password,keyboard-interactive"
+            }]);
+    }
+    Ok(temporary)
+}
+
+fn run_ssh_interactive(target: &str, remote_cmd: Option<&str>, auth: SshAuth) -> Result<i32> {
     let t = resolve_target(target)?;
     let mut cmd = Command::new("ssh");
     cmd.arg("-p").arg(t.port.to_string());
@@ -574,7 +684,8 @@ fn run_ssh_interactive(target: &str, remote_cmd: Option<&str>) -> Result<i32> {
         cmd.arg("-o")
             .arg(format!("ServerAliveInterval={}", t.keepalive));
     }
-    cmd.arg(format_ssh_destination(&t));
+    let _identity = configure_auth(&mut cmd, &auth, t.identity.as_ref())?;
+    cmd.arg("--").arg(format_ssh_destination(&t));
     if let Some(rc) = remote_cmd {
         cmd.arg(rc);
     }
@@ -696,13 +807,13 @@ fn main() -> Result<()> {
             Ok(())
         }
         Commands::List { json, filter } => cmd_list(json, filter),
-        Commands::Connect { target } => {
-            let code = run_ssh_interactive(&target, None)?;
+        Commands::Connect { target, auth } => {
+            let code = run_ssh_interactive(&target, None, auth)?;
             std::process::exit(code);
         }
-        Commands::Exec { target, cmd } => {
+        Commands::Exec { target, cmd, auth } => {
             let joined = cmd.join(" ");
-            let code = run_ssh_interactive(&target, Some(&joined))?;
+            let code = run_ssh_interactive(&target, Some(&joined), auth)?;
             std::process::exit(code);
         }
         Commands::Keygen {
@@ -803,5 +914,45 @@ fn main() -> Result<()> {
             Ok(())
         }
         Commands::Doctor => cmd_doctor(),
+    }
+}
+
+#[cfg(test)]
+mod auth_tests {
+    use super::*;
+
+    #[test]
+    fn password_without_key_skips_publickey() {
+        let mut ssh = Command::new("ssh");
+        let auth = SshAuth { password: true, ..Default::default() };
+        let guard = configure_auth(&mut ssh, &auth, None).unwrap();
+        assert!(guard.is_none());
+        assert!(ssh.get_args().any(|a| a == "PreferredAuthentications=password,keyboard-interactive"));
+    }
+
+    #[test]
+    fn explicit_key_and_password_work_together() {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let cli = Cli::try_parse_from([
+            "astrossh", "connect", "user@host:1365", "--private-key",
+            file.path().to_str().unwrap(), "--password",
+        ]).unwrap();
+        let Commands::Connect { auth, .. } = cli.command else { panic!() };
+        let mut ssh = Command::new("ssh");
+        let guard = configure_auth(&mut ssh, &auth, None).unwrap();
+        assert!(guard.is_none());
+        assert!(ssh.get_args().any(|a| a == file.path().as_os_str()));
+        assert!(ssh.get_args().any(|a| a == "PreferredAuthentications=publickey,password,keyboard-interactive"));
+    }
+
+    #[test]
+    fn temporary_key_is_readable_and_removed_on_drop() {
+        let key = PrivateKey::random(&mut rand::rng(), Algorithm::Ed25519).unwrap();
+        let guard = temporary_identity(&key).unwrap();
+        let path = guard.to_path_buf();
+        let decoded = PrivateKey::from_openssh(fs::read(&path).unwrap()).unwrap();
+        assert_eq!(decoded.public_key(), key.public_key());
+        drop(guard);
+        assert!(!path.exists());
     }
 }

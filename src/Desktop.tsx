@@ -20,6 +20,10 @@ import {
 import logo from "../logo.svg";
 import { run, tabName, type Host, type Tab } from "./model";
 
+function revealTab(tab: HTMLElement | null) {
+	tab?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+}
+
 export function WindowBar({
 	dropTarget,
 	tabs,
@@ -47,6 +51,7 @@ export function WindowBar({
 }) {
 	const files = page === "SFTP",
 		terminal = page === "Terminal";
+	const connections = !files && !terminal && page !== "Túneles";
 	return (
 		<div className="windowbar">
 			<button type="button" title="Panel lateral" onClick={toggle}>
@@ -59,7 +64,8 @@ export function WindowBar({
 			<div className="windowtabs">
 				<button
 					type="button"
-					className={!files && !terminal && page !== "Túneles" ? "current" : ""}
+					ref={connections ? revealTab : undefined}
+					className={connections ? "current" : ""}
 					onClick={() => go("Servidores")}
 				>
 					<Layers />
@@ -67,6 +73,7 @@ export function WindowBar({
 				</button>
 				<button
 					type="button"
+					ref={files && !tabs.some(t => t.id === active && t.kind === "SFTP") ? revealTab : undefined}
 					className={files ? "current" : ""}
 					onClick={() => go("SFTP")}
 				>
@@ -86,6 +93,7 @@ export function WindowBar({
 								(isCurrent ? "current" : "")
 							}
 							key={t.id}
+							ref={isCurrent ? revealTab : undefined}
 							data-session={t.id}
 							data-drop={dropTarget === t.id}
 						>
