@@ -884,6 +884,21 @@ jobs:
             done < dist-release/SHA256SUMS.txt
           } >> "$GITHUB_STEP_SUMMARY"
 
+  store-msix:
+    # Releases created with GITHUB_TOKEN do not trigger release.published.
+    needs: [preflight, publish]
+    if: >-
+      always() && !cancelled() && needs.publish.result == 'success' &&
+      (github.event_name == 'push' ||
+        (inputs.create_release && inputs.release_type == 'published' && !inputs.update_store_draft))
+    permissions:
+      contents: write
+    uses: ./.github/workflows/store-msix.yml
+    with:
+      tag: ${{ needs.preflight.outputs.tag }}
+    secrets:
+      MS_STORE_CLIENT_SECRET: ${{ secrets.MS_STORE_CLIENT_SECRET }}
+
   store-draft:
     name: Actualizar borrador de Microsoft Store
     needs: [preflight, publish, build-windows]

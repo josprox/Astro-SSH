@@ -1,12 +1,34 @@
 name: Microsoft Store MSIX
 on:
+  release:
+    types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+    secrets:
+      MS_STORE_CLIENT_SECRET:
+        required: true
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Operación manual sin enviar a certificación
+        type: choice
+        options: [build, check]
+        default: build
+
+env:
+  STORE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: >-
+      inputs.mode != 'check' && (inputs.tag != '' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'release' && !github.event.release.prerelease && startsWith(github.event.release.tag_name, 'v')))
     runs-on: windows-latest
     timeout-minutes: 45
     strategy:
@@ -76,3 +98,61 @@ jobs:
           name: AstroSSH-Microsoft-Store
           path: entregas/msix/*.msixbundle
           if-no-files-found: error
+
+  attach:
+    needs: bundle
+    if: inputs.tag != '' || github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@v4
+        with:
+          name: AstroSSH-Microsoft-Store
+          path: bundle
+      - name: Adjuntar el paquete al release estable del mismo commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ env.STORE_TAG }}
+        run: |
+          set -euo pipefail
+          [[ "$STORE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$STORE_TAG" == "v$(cat VERSION)" ]]
+          bash scripts/release-tag.sh verify
+          file="bundle/AstroSSH-${STORE_TAG#v}.msixbundle"
+          release=$(gh api "repos/$GH_REPO/releases/tags/$STORE_TAG")
+          jq -e '(.draft or .prerelease) | not' <<<"$release"
+          asset=$(jq -c --arg name "$(basename "$file")" '.assets[] | select(.name==$name)' <<<"$release")
+          if [[ -z "$asset" ]]; then
+            gh release upload "$STORE_TAG" "$file"
+          else
+            [[ "$(jq -r .digest <<<"$asset")" == "sha256:$(sha256sum "$file" | cut -d' ' -f1)" ]]
+          fi
+
+  submit:
+    needs: attach
+    if: >-
+      always() && !cancelled() && (needs.attach.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && inputs.mode == 'check' && github.ref == 'refs/heads/main'))
+    concurrency:
+      group: partner-center-astrossh
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - run: python3 -B tests/store_msix.py
+      - uses: actions/download-artifact@v4
+        if: needs.attach.result == 'success'
+        with:
+          name: AstroSSH-Microsoft-Store
+          path: bundle
+      - name: Validar acceso o enviar a certificación
+        env:
+          MS_STORE_TENANT_ID: ${{ vars.MS_STORE_TENANT_ID }}
+          MS_STORE_CLIENT_ID: ${{ vars.MS_STORE_CLIENT_ID }}
+          MS_STORE_CLIENT_SECRET: ${{ secrets.MS_STORE_CLIENT_SECRET }}
+          MS_STORE_PRODUCT_ID: ${{ vars.MS_STORE_PRODUCT_ID }}
+          MODE: ${{ needs.attach.result == 'success' && 'submit' || 'check' }}
+        run: python3 scripts/store-msix.py "$MODE"

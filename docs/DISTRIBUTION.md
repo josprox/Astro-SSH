@@ -23,6 +23,14 @@ Para el envío MSI/EXE de Partner Center activa `store_signing`. Exige un certif
 
 ## Microsoft Store con firma gratuita
 
+Al publicar un release estable `vX.Y.Z` que coincida con `VERSION`, GitHub compila el MSIX, lo adjunta al release y lo envía a certificación con publicación inmediata tras la aprobación. El flujo de distribución llama directamente a `store-msix.yml` porque los releases creados con `GITHUB_TOKEN` no disparan el evento `release.published`. El evento cubre las publicaciones manuales en GitHub. Se excluyen borradores, versiones preliminares y el modo explícito de borrador MSI.
+
+Configura las variables de Actions `MS_STORE_PRODUCT_ID`, `MS_STORE_CLIENT_ID`, `MS_STORE_TENANT_ID` y el secreto `MS_STORE_CLIENT_SECRET`. El envío MSIX usa la API de Windows y no necesita el Seller ID del flujo MSI. En **Microsoft Store MSIX → Run workflow** sobre `main`, elige `check` para comprobar acceso sin hacer cambios o `build` para generar solo el paquete. La primera publicación debe completarse en Partner Center.
+
+Si hay un envío pendiente o una versión igual o superior ya publicada, el flujo se detiene sin sobrescribirla. Tras resolver un bloqueo, reintenta únicamente el trabajo fallido desde Actions. Si el error ocurrió después de crear un envío, revisa primero su estado en Partner Center.
+
+### Empaquetado y envío manual
+
 1. La identidad de **AstroSSH Desktop** ya está configurada en `distribution/windows/AppxManifest.xml`. Usa la ficha MSIX de JOSPROX MX.
 2. Abre [Actions → Microsoft Store MSIX](https://github.com/josprox/Astro-SSH/actions/workflows/store-msix.yml), selecciona **Run workflow** sobre la rama deseada y espera a que termine el trabajo `bundle`. El workflow usa la versión de `VERSION` y compila para x64 y ARM64 en Windows.
 3. En la ficha MSIX verifica que el nombre de identidad es `JOSPROXMX.AstroSSHDesktop` y que coincide el editor configurado en el manifiesto.
